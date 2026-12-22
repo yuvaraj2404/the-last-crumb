@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LOOT, POWERS, TWISTS, HATS } from '../shared/config.js';
 import { buildLoot, buildPower } from './loot.js';
+import { prepare } from './assets.js';
 import { buildHat, buildCage, Rat } from './chars.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -32,7 +33,7 @@ export async function makeIcons() {
   for (const k in POWERS) models[k] = buildPower(k);
   for (const k of HATS) models['hat-' + k] = buildHat(k);
   scene.add(...Object.values(models));
-  await r.compileAsync(scene, cam);
+  await prepare(r, scene, cam);
   scene.remove(...Object.values(models));
   for (const k in models) icons[k] = shot(models[k]);
   // Family portraits for the hotel's picture frames

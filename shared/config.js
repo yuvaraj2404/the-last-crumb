@@ -125,12 +125,13 @@ export const PUBLIC_FLAGS = 31 | 256;
 // Bot Gus. chase + perRat for each rat = m/s, never above BOT_TOP (rats run at 5.6), sight/hear = metres, react/memory/slip = seconds,
 // fooled = chance per second of losing a rat that walks beside another rat,
 // whistle = extra seconds he waits after his whistle is ready.
-// night = seconds until sunrise when the bot plays.
+// night = seconds until sunrise when the bot plays, shorter for bigger groups.
 export const BOT_TOP = 5.3;
+export const nightFor = (level, rats) => Math.round(BOT[level].night * Math.max(0.6, 1 - 0.14 * (rats - 1)));
 export const BOT = {
-  easy: { night: 300, chase: 2.9, perRat: 0.1, sight: 8, hear: 3, react: 0.9, memory: 1.5, slip: 4, fooled: 2, whistle: 25 },
-  normal: { night: 270, chase: 3.4, perRat: 0.22, sight: 11, hear: 5, react: 0.45, memory: 2.5, slip: 3, fooled: 1.2, whistle: 10 },
-  hard: { night: 210, chase: 4.1, perRat: 0.3, sight: 15, hear: 8, react: 0.2, memory: 4.5, slip: 2, fooled: 0.4, whistle: 1 },
+  easy: { night: 300, chase: 2.9, perRat: 0.2, sight: 8, hear: 3, react: 0.9, memory: 1.5, slip: 4, fooled: 2, whistle: 25 },
+  normal: { night: 270, chase: 3.4, perRat: 0.42, sight: 11, hear: 5, react: 0.45, memory: 2.5, slip: 3, fooled: 1.2, whistle: 10 },
+  hard: { night: 210, chase: 4.1, perRat: 0.48, sight: 15, hear: 8, react: 0.2, memory: 4.5, slip: 2, fooled: 0.4, whistle: 1 },
 };
 
 // Power-ups. A rat holds one at a time. time = seconds the effect lasts.

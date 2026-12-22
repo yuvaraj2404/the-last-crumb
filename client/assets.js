@@ -71,6 +71,9 @@ export async function loadAssets(onProgress, phone) {
   for (const file of Object.values(A)) if (file.scene) simpleGlass(file.scene);
 }
 
+/** Prepares every material side by side. Gives up waiting after a while: they then finish on first use. */
+export const prepare = (renderer, scene, camera) => Promise.race([renderer.compileAsync(scene, camera), new Promise((go) => setTimeout(go, 20000))]);
+
 /** A mesh from a loaded file with its position and size baked in, as plain floats that shaders can work with. */
 export function solid(mesh) {
   mesh.updateWorldMatrix(true, false);

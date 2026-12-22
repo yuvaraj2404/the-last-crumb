@@ -1,6 +1,6 @@
 import {
   ROUND_TIME, MAX_PLAYERS, NPC_COUNT, RAT, GUS, DRAG, CAGE, SWAY, BODY, FLING, LOOT, HOMES, GRACE, CAKE_START, GUS_START,
-  lootCount, CAGE_SPOTS, TUNNELS, TUNNEL_RANGE, LOOT_SPOTS, RAT_SPAWNS, BOT, POWERS, CRUMBS, WHISTLE, LOCKPICK, TWISTS, F, PUBLIC_FLAGS,
+  lootCount, CAGE_SPOTS, TUNNELS, TUNNEL_RANGE, LOOT_SPOTS, RAT_SPAWNS, BOT, nightFor, POWERS, CRUMBS, WHISTLE, LOCKPICK, TWISTS, F, PUBLIC_FLAGS,
 } from '../shared/config.js';
 import { move, blocked } from '../shared/collide.js';
 import { rand, pick, dist, angleDiff, randomSpot, makeNpc, scare, stepNpc, makeGus, stepBotGus, fly } from './bots.js';
@@ -150,7 +150,7 @@ export class Game {
     const turns = (p) => this.gusTurns.get(p.id) ?? 0;
     const human = this.options.bot || people.length < 3 ? null : shuffle(people).sort((a, b) => turns(a) - turns(b))[0];
     this.gus = { ...makeGus(GUS_START), stun: INTRO, pid: human?.id ?? null };
-    this.night = this.left = human ? ROUND_TIME : BOT[this.options.level].night;
+    this.night = this.left = human ? ROUND_TIME : nightFor(this.options.level, people.length);
     const spawns = shuffle(RAT_SPAWNS);
     people.forEach((p, i) => {
       if (p !== human) return this.spawnRat(p, spawns[i]);

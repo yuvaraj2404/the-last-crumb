@@ -8,7 +8,7 @@ import { WALL_BOXES, blocked } from '../shared/collide.js';
 import { createWorld } from './world.js';
 import { Rat, Gus, buildCage, buildHandBroom, fur } from './chars.js';
 import { buildLoot, buildCrumb } from './loot.js';
-import { freeCopies } from './assets.js';
+import { freeCopies, prepare } from './assets.js';
 import { createDebris } from './debris.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { createEffects, LENS } from './effects.js';
@@ -155,7 +155,7 @@ export async function createView(canvas, phone, play, portraits) {
     const tiny = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
     for (const target of [tiny, null]) {
       renderer.setRenderTarget(target);
-      await renderer.compileAsync(scene, camera);
+      await prepare(renderer, scene, camera);
     }
     world.reflections();
     for (const target of composer ? [tiny, null] : [null]) {
@@ -291,10 +291,10 @@ export async function createView(canvas, phone, play, portraits) {
         const bx = -Math.sin(yaw + side) * flat * want, bz = -Math.cos(yaw + side) * flat * want;
         let t = blocked(cam.x, cam.z, cam.x + bx, cam.z + bz, solids, 0.2);
         for (const [o, d, lo, hi] of [[cam.x, bx, BOUNDS.x0, BOUNDS.x1], [cam.z, bz, BOUNDS.z0, BOUNDS.z1]]) {
-          if (d > 0.001) t = Math.min(t, (hi - 0.2 - o) / d);
-          if (d < -0.001) t = Math.min(t, (lo + 0.2 - o) / d);
+          if (d > 0.001) t = Math.min(t, (hi - 0.45 - o) / d); // clear of the curtains
+          if (d < -0.001) t = Math.min(t, (lo + 0.45 - o) / d);
         }
-        return Math.max(0.16, t);
+        return Math.max(0.16, Math.min(1, t));
       };
       // Feeling to the sides as well means a table leg eases the camera in before it is in the way.
       const straight = room(0), near = Math.min(straight, 0.35 * straight + 0.65 * Math.min(room(-0.3), room(0.3)) + 0.3);

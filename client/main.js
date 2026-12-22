@@ -1,5 +1,5 @@
-import { RAT, GUS, MUSCLE, DRAG, CAGE, HOMES, TUNNELS, TUNNEL_RANGE, LOOT, HATS, NPC_COUNT, WHISTLE, POWERS, F } from '../shared/config.js';
-import { move } from '../shared/collide.js';
+import { PROPS, BOUNDS, RAT, GUS, MUSCLE, DRAG, CAGE, HOMES, TUNNELS, TUNNEL_RANGE, LOOT, HATS, NPC_COUNT, WHISTLE, POWERS, F } from '../shared/config.js';
+import { move, blocked, WALL_BOXES } from '../shared/collide.js';
 import { makeNpc, stepNpc, randomSpot } from '../src/bots.js';
 import { connect, session } from './net.js';
 import { createInput } from './input.js';
@@ -244,6 +244,22 @@ function onMessage(m) {
   }
 }
 
+/** The direction with the most open floor in front and room for the camera behind. */
+function openView(x, z) {
+  const solids = [...WALL_BOXES, ...PROPS], free = (a, far) => {
+    const dx = Math.sin(a) * far, dz = Math.cos(a) * far;
+    let t = blocked(x, z, x + dx, z + dz, solids, 0.25);
+    for (const [o, d, lo, hi] of [[x, dx, BOUNDS.x0, BOUNDS.x1], [z, dz, BOUNDS.z0, BOUNDS.z1]]) if (Math.abs(d) > 0.001) t = Math.min(t, ((d > 0 ? hi - 0.45 : lo + 0.45) - o) / d);
+    return Math.max(0, t);
+  };
+  let best = 0, score = -1;
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 12) {
+    const s = 2 * free(a + Math.PI, 2.4) + free(a, 7);
+    if (s > score) (score = s), (best = a);
+  }
+  return best;
+}
+
 function onRound(m) {
   const fresh = !round || screen !== 'game' || m.role !== round.role || m.eid !== round.eid;
   round = m;
@@ -253,7 +269,8 @@ function onRound(m) {
   snaps = [];
   offset = null;
   lastSnap = 0;
-  input.yaw = m.role === 'gus' ? m.yaw : -Math.PI / 2;
+  input.yaw = m.role === 'gus' ? m.yaw : openView(m.x, m.z);
+  if (m.role !== 'gus') me.yaw = input.yaw;
   input.pitch = m.role === 'gus' ? -0.4 : -0.2;
   view.round(m);
   hud.reset(m);
