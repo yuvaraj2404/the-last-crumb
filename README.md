@@ -1,15 +1,38 @@
+<img src="brand/logo.png" alt="The Last Crumb" width="560">
+
 # The Last Crumb
 
 A rat heist for 1 to 8 friends, on laptops and phones, in the browser. Design: [BUILD_PROMPT.md](BUILD_PROMPT.md).
 
 ## Play
 
+**In the browser, on any phone or computer:** https://last-crumb.grandmarigold.workers.dev
+
+One of you opens a room and sends the invite link or the four-letter code. Friends can join from anywhere; you do not need the same Wi-Fi. Use a call to talk.
+
+**As an app:** the app and the link share the same rooms.
+
+| Device | Get it |
+|---|---|
+| Mac with Apple chip | [The-Last-Crumb-mac-arm64.dmg](https://github.com/yuvaraj2404/the-last-crumb/releases/latest/download/The-Last-Crumb-mac-arm64.dmg) |
+| Windows | [The-Last-Crumb-win-x64.exe](https://github.com/yuvaraj2404/the-last-crumb/releases/latest/download/The-Last-Crumb-win-x64.exe) |
+| Android 7 or newer | [The-Last-Crumb-android.apk](https://github.com/yuvaraj2404/the-last-crumb/releases/latest/download/The-Last-Crumb-android.apk) |
+| iPhone and iPad | Open the link in Safari, tap Share, then Add to Home Screen |
+
+These apps do not come from a store and are not signed with a paid certificate, so your device warns you the first time. If you would rather not allow it, play in the browser: it is the same game.
+
+- **Mac:** drag the app to Applications and open it. When it is blocked, go to System Settings, Privacy & Security, and choose Open Anyway.
+- **Windows:** if SmartScreen appears, choose More info, then Run anyway.
+- **Android:** open the APK and allow your browser to install apps when asked. It needs Chrome.
+
+## Run it yourself
+
 ```bash
 npm install
 npm run dev
 ```
 
-Open http://localhost:8787. Friends on the same Wi-Fi open `http://<this computer's address>:8787` (the address is printed when it starts).
+Open http://localhost:8787. To publish your own copy on Cloudflare, run `npx wrangler deploy`.
 
 ## Change things
 
@@ -23,7 +46,7 @@ Open http://localhost:8787. Friends on the same Wi-Fi open `http://<this compute
 
 The hotel's light is baked. After moving furniture or walls in `shared/config.js`, run `npm run assets` (needs Blender; the first run downloads about 170 MB into `raw/`).
 
-## Mac and Windows app
+## Mac, Windows and Android apps
 
 `app/` is a small window around the live game. Put the game's address in `app/game-url.json`, then:
 
@@ -32,6 +55,8 @@ cd app
 npm install
 npm run build
 ```
+
+`android/` does the same on Android: `gradle assembleRelease` with your own `android/signing/release.keystore` and `signing.properties`. The key's fingerprint goes in `android/assetlinks.json`.
 
 ## Credits
 

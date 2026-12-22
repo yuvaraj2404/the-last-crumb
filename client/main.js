@@ -117,7 +117,10 @@ $('#mute').onclick = () => {
   $('#mute').setAttribute('aria-pressed', audio.muted);
   $('#mute').blur();
 };
-addEventListener('pointerdown', () => audio.unlock(), { passive: true });
+// iPhones only allow sound after a finger lifts, and pause it after a call or a lock.
+for (const t of ['pointerdown', 'pointerup', 'touchend']) addEventListener(t, () => audio.unlock(), { passive: true });
+// Safari has no install button of its own, so say where it is.
+$('#install').hidden = navigator.standalone !== false;
 
 function drawLobby() {
   const host = lobby.host === myId, few = lobby.players.length < 3, bot = lobby.bot || few;
@@ -166,7 +169,7 @@ function drawEnd(m) {
 
 // ---------- messages ----------
 
-let snaps = [], offset = null;
+let snaps = [], offset = null, delay = 120, lastSnap = 0, gap = 60; // delay = how far in the past others are drawn, ms
 
 function onStatus(s) {
   const text = { retry: 'Connection lost. Reconnecting…', failed: 'Could not reach the room. Check your internet, then reload.', elsewhere: 'This game is open in another tab.' }[s];
@@ -212,6 +215,7 @@ function onRound(m) {
   Object.assign(me, { yaw: m.yaw, stamina: 1, tired: false, zoom: 0, snap: true });
   snaps = [];
   offset = null;
+  lastSnap = 0;
   input.yaw = m.role === 'gus' ? m.yaw : -Math.PI / 2;
   input.pitch = m.role === 'gus' ? -0.4 : -0.2;
   view.round(m);
@@ -226,6 +230,10 @@ function onRound(m) {
 function onSnap(m) {
   if (!round) return;
   const now = performance.now(), lead = m.T - now;
+  // On a bumpy connection, wait a little longer so that there is always a next position to glide to.
+  if (lastSnap) gap = Math.max(now - lastSnap, gap * 0.97);
+  lastSnap = now;
+  delay += (Math.max(110, Math.min(260, gap + 50)) - delay) * 0.05;
   // Follow the fastest packets, so a late one does not shift the clock.
   offset = offset === null || lead > offset ? lead : offset + (lead - offset) * 0.02;
   m.rat = new Map(m.r.map((r) => [r[0], r]));
@@ -281,7 +289,7 @@ function usePower() {
 
 /** Everyone else is drawn a little in the past, between two known positions. */
 function sample() {
-  const t = performance.now() + offset - 120;
+  const t = performance.now() + offset - delay;
   let i = snaps.length - 1;
   while (i > 0 && snaps[i].T > t) i--;
   const a = snaps[i], b = snaps[Math.min(i + 1, snaps.length - 1)];
@@ -412,7 +420,7 @@ function frame(t) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (t - last) / 1000);
   last = t;
-  input.poll();
+  input.poll(dt);
   if (screen === 'game' && snaps.length) play(dt);
   else if (screen !== 'game') {
     for (const n of extras) stepNpc(n, dt);

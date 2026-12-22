@@ -9,7 +9,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --mac dmg --arm64 --x64 && electron-builder --win nsis --x64"
+    "build": "electron-builder --mac dmg --arm64 && electron-builder --win nsis --x64"
   },
   "build": {
     "appId": "game.lastcrumb.app",

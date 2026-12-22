@@ -7,7 +7,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>The Last Crumb</title>
 <meta name="description" content="A rat heist for friends. Steal the wedding cake before sunrise.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M3 24 29 24 29 12Z' fill='%23ffc83d'/><circle cx='22' cy='19' r='2.4' fill='%23d99a1c'/><circle cx='14' cy='21.5' r='1.6' fill='%23d99a1c'/></svg>">
+<link rel="icon" type="image/png" href="/icons/favicon-64.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Last Crumb">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:title" content="The Last Crumb">
+<meta property="og:description" content="A rat heist for friends. Steal the wedding cake before sunrise.">
+<meta property="og:image" content="https://last-crumb.grandmarigold.workers.dev/icons/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/limelight-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -34,6 +42,7 @@
       <button id="join" type="button" disabled>Join</button>
     </div>
     <p id="error" role="alert"></p>
+    <p id="install" class="small" hidden>Tip: tap Share, then Add to Home Screen, to play full screen.</p>
   </form>
 </main>
 

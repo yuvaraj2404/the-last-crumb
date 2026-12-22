@@ -5,3 +5,9 @@ public/game.js
 raw
 app/node_modules
 app/dist
+
+android/.gradle
+android/build
+android/app/build
+android/signing
+android/local.properties

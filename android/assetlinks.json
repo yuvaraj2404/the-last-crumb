@@ -1,0 +1,1 @@
+[{ "relation": ["delegate_permission/common.handle_all_urls"], "target": { "namespace": "android_app", "package_name": "game.lastcrumb.app", "sha256_cert_fingerprints": ["97:50:D8:DD:72:5A:EF:4A:19:77:41:41:D8:87:52:BD:09:2B:43:E9:95:40:7D:A9:76:EF:A8:D8:7B:00:3C:2D"] } }]

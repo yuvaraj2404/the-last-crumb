@@ -122,8 +122,31 @@ export function createView(canvas, phone, play, portraits) {
     .put('gloss', ball(0.16, 12), 0xffef9e, 0.2, 0.03, 0.1, { s: [1, 0.3, 1] }).build({ cast: false });
   const showPuddles = pooled(puddles, () => puddle.clone());
 
+  // Draw everything once, off screen, so the first look into a room never stutters.
+  {
+    const seen = [], rat = new Rat(0);
+    rat.wear('top');
+    rat.group.traverse((o) => (o.visible = true));
+    scene.add(rat.group);
+    scene.traverse((o) => {
+      if (!o.isMesh) return;
+      seen.push([o, o.frustumCulled]);
+      o.frustumCulled = false;
+    });
+    const tiny = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
+    for (const target of composer ? [tiny, null] : [null]) {
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+    }
+    renderer.setRenderTarget(null);
+    for (const [o, was] of seen) o.frustumCulled = was;
+    scene.remove(rat.group);
+    rat.dispose();
+    tiny.dispose();
+  }
+
   let clock = 0;
-  const cam = { dist: 2.2, x: 0, z: 0, maxY: 4, up: 0.4, eye: 3.1, roll: 0 };
+  const cam = { dist: 2.2, x: 0, z: 0, under: 0, bulk: 0, up: 0.4, eye: 3.1, roll: 0 };
 
   return {
     renderer, camera, gus, burst, world, debris,
@@ -230,28 +253,32 @@ export function createView(canvas, phone, play, portraits) {
 
     /** Behind and above the rat; pulled in smoothly by walls and furniture so it never clips. */
     followRat(dt, p, yaw, pitch, snap, bulk) {
-      const k = snap ? 1 : damp(16, dt);
-      cam.x += (p.x - cam.x) * k;
-      cam.z += (p.z - cam.z) * k;
+      const ease = (rate) => (snap ? 1 : damp(rate, dt));
+      cam.x += (p.x - cam.x) * ease(18);
+      cam.z += (p.z - cam.z) * ease(18);
       const inside = (s) => (s.r ? Math.hypot(p.x - s.x, p.z - s.z) < s.r + 0.25 : Math.abs(p.x - s.x) < s.w / 2 + 0.25 && Math.abs(p.z - s.z) < s.d / 2 + 0.25);
-      const under = PROPS.some((s) => s.low && inside(s));
-      const tilt = Math.max(-1, Math.min(0.3, pitch)), want = under ? 1.4 : 2.2 + bulk; // step back to see past what you are dragging
-      const bx = -Math.sin(yaw) * Math.cos(tilt) * want, bz = -Math.cos(yaw) * Math.cos(tilt) * want;
-      let t = blocked(cam.x, cam.z, cam.x + bx, cam.z + bz, [...WALL_BOXES, ...PROPS.filter((s) => !inside(s))], 0.2);
-      for (const [o, d, lo, hi] of [[cam.x, bx, BOUNDS.x0, BOUNDS.x1], [cam.z, bz, BOUNDS.z0, BOUNDS.z1]]) {
-        if (d > 0.001) t = Math.min(t, (hi - 0.2 - o) / d);
-        if (d < -0.001) t = Math.min(t, (lo + 0.2 - o) / d);
-      }
-      const far = want * Math.max(0.16, t);
-      cam.dist += (far - cam.dist) * (snap ? 1 : damp(far < cam.dist ? 18 : 4, dt));
-      cam.maxY += ((under ? 0.8 : 4) - cam.maxY) * (snap ? 1 : damp(under ? 14 : 3, dt));
-      cam.up += (0.4 + bulk * 0.55 - cam.up) * damp(5, dt);
-      const lift = cam.up + Math.max(0, 1 - cam.dist / 2.2) * 0.2;
-      camera.position.set(
-        cam.x - Math.sin(yaw) * Math.cos(tilt) * cam.dist,
-        Math.max(0.16, Math.min(cam.maxY, lift - Math.sin(tilt) * cam.dist)),
-        cam.z - Math.cos(yaw) * Math.cos(tilt) * cam.dist,
-      );
+      cam.under += ((PROPS.some((s) => s.low && inside(s)) ? 1 : 0) - cam.under) * ease(7);
+      cam.bulk += (bulk - cam.bulk) * ease(4);
+      const tilt = Math.max(-1, Math.min(0.3, pitch)), flat = Math.cos(tilt), want = (2.2 + cam.bulk) * (1 - cam.under) + 1.4 * cam.under; // step back to see past what you are dragging
+      const solids = [...WALL_BOXES, ...PROPS.filter((s) => !inside(s))];
+      /** How much of the way back is free, looking `side` radians off the line. */
+      const room = (side) => {
+        const bx = -Math.sin(yaw + side) * flat * want, bz = -Math.cos(yaw + side) * flat * want;
+        let t = blocked(cam.x, cam.z, cam.x + bx, cam.z + bz, solids, 0.2);
+        for (const [o, d, lo, hi] of [[cam.x, bx, BOUNDS.x0, BOUNDS.x1], [cam.z, bz, BOUNDS.z0, BOUNDS.z1]]) {
+          if (d > 0.001) t = Math.min(t, (hi - 0.2 - o) / d);
+          if (d < -0.001) t = Math.min(t, (lo + 0.2 - o) / d);
+        }
+        return Math.max(0.16, t);
+      };
+      // Feeling to the sides as well means a table leg eases the camera in before it is in the way.
+      const straight = room(0), near = Math.min(straight, 0.35 * straight + 0.65 * Math.min(room(-0.3), room(0.3)) + 0.3);
+      const far = want * near;
+      cam.dist += (far - cam.dist) * ease(far < cam.dist ? 11 : 2.6);
+      cam.dist -= Math.max(0, cam.dist - want * straight - 0.3) * ease(16); // hurry when something solid is in the way
+      cam.up += (0.4 + cam.bulk * 0.55 - cam.up) * ease(5);
+      const lift = cam.up + Math.max(0, 1 - cam.dist / 2.2) * 0.2, top = 4 - cam.under * 3.2;
+      camera.position.set(cam.x - Math.sin(yaw) * flat * cam.dist, Math.max(0.16, Math.min(top, lift - Math.sin(tilt) * cam.dist)), cam.z - Math.cos(yaw) * flat * cam.dist);
       camera.lookAt(cam.x, lift, cam.z);
       this.lens(64);
     },

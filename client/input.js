@@ -1,4 +1,6 @@
 const LOOK_MOUSE = 0.0024, LOOK_TOUCH = 0.006, STICK = 50;
+// How quickly the view catches up with the hand, per second. Thumbs report in coarse steps, so they get more easing.
+const EASE_MOUSE = 45, EASE_TOUCH = 17;
 
 /** Keyboard + mouse and touch, both feeding the same { mx, my, run, yaw, pitch }. */
 export function createInput({ onAction, onSqueak, onPower }) {
@@ -8,9 +10,17 @@ export function createInput({ onAction, onSqueak, onPower }) {
   const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
   let runHeld = false, dragging = false;
 
+  const aim = { yaw: 0, pitch: -0.2 }, view = { yaw: 0, pitch: -0.2 }; // where the hand points, and where the camera is
   const input = {
-    mx: 0, my: 0, run: false, yaw: 0, pitch: -0.2, touch: false, enabled: false,
-    poll() {
+    mx: 0, my: 0, run: false, touch: false, enabled: false,
+    get yaw() { return view.yaw; },
+    set yaw(v) { aim.yaw = view.yaw = v; },
+    get pitch() { return view.pitch; },
+    set pitch(v) { aim.pitch = view.pitch = v; },
+    poll(dt) {
+      const k = 1 - Math.exp(-dt * (input.touch ? EASE_TOUCH : EASE_MOUSE));
+      view.yaw += (aim.yaw - view.yaw) * k;
+      view.pitch += (aim.pitch - view.pitch) * k;
       const on = (...codes) => (input.enabled && codes.some((c) => keys.has(c)) ? 1 : 0);
       let x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft') + (input.enabled ? stick.x : 0);
       let y = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown') - (input.enabled ? stick.y : 0);
@@ -23,8 +33,8 @@ export function createInput({ onAction, onSqueak, onPower }) {
   };
 
   const turn = (dx, dy, k) => {
-    input.yaw -= dx * k;
-    input.pitch = Math.max(-1.2, Math.min(1, input.pitch - dy * k));
+    aim.yaw -= dx * k;
+    aim.pitch = Math.max(-1.2, Math.min(1, aim.pitch - dy * k));
   };
   const setTouch = () => {
     input.touch = true;

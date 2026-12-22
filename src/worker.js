@@ -1,10 +1,13 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Game } from './game.js';
 import { TICK } from '../shared/config.js';
+import assetlinks from '../android/assetlinks.json';
 
 export default {
   fetch(request, env) {
-    const room = new URL(request.url).pathname.match(/^\/ws\/([A-Z]{4})$/)?.[1];
+    const path = new URL(request.url).pathname, room = path.match(/^\/ws\/([A-Z]{4})$/)?.[1];
+    // Proves to Android that the app and this site belong together, so the app runs full screen.
+    if (path === '/.well-known/assetlinks.json') return Response.json(assetlinks);
     if (!room) return env.ASSETS.fetch(request);
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only', { status: 426 });
     return env.ROOMS.getByName(room).fetch(request);
