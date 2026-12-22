@@ -9,8 +9,16 @@ import { createWorld } from './world.js';
 import { Rat, Gus, buildCage, buildHandBroom, fur } from './chars.js';
 import { buildLoot, buildCrumb } from './loot.js';
 import { freeCopies } from './assets.js';
-import { Kit, cyl, ball } from './kit.js';
 import { createDebris } from './debris.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { createEffects, LENS } from './effects.js';
+
+// AgX rolls bright colours off like film but comes out flat, so give it back some contrast and colour.
+const LOOK = 'color = AgXOutsetMatrix * color;';
+if (!THREE.ShaderChunk.tonemapping_pars_fragment.includes(LOOK)) throw new Error('three.js changed its AgX shader');
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(LOOK, `color = pow(max(color, 0.0), vec3(1.26));
+	color = max(vec3(0.0), mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, 1.1));
+	${LOOK}`);
 
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -18,23 +26,24 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function createView(canvas, phone, play, portraits) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: phone, powerPreference: 'high-performance' });
   renderer.userData = { phone };
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.45;
+  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMappingExposure = 1.9;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.06, 80);
   scene.background = new THREE.Color(0x2c2017);
   const world = createWorld(scene, renderer, portraits);
   world.reflections();
-  const debris = createDebris(scene, play);
+  const debris = createDebris(scene, play), effects = createEffects(scene, phone);
 
   // ---------- picture quality ----------
-  let ratio = Math.min(devicePixelRatio, 1.5), composer = null;
+  let ratio = Math.min(devicePixelRatio, 1.5), composer = null, lensPass = null;
   if (!phone) {
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
     composer.addPass(new RenderPass(scene, camera));
     composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.14, 0.5, 1.6));
     composer.addPass(new OutputPass());
+    composer.addPass((lensPass = new ShaderPass(LENS)));
   }
   function resize() {
     const w = innerWidth, h = innerHeight;
@@ -81,20 +90,21 @@ export function createView(canvas, phone, play, portraits) {
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd272, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
 
   // Confetti, dust, stars and cream all come from this one pool.
-  const COUNT = 160, bits = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.7 }), COUNT);
+  const COUNT = 160, bits = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.45 }), COUNT);
   const bit = Array.from({ length: COUNT }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), size: 0 }));
   bits.frustumCulled = false;
   for (let i = 0; i < COUNT; i++) bits.setColorAt(i, new THREE.Color(1, 1, 1));
   scene.add(bits);
   let nextBit = 0;
   const mat4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), vec = new THREE.Vector3(), col = new THREE.Color();
-  function burst(x, y, z, colors, n = 14, speed = 2.4, size = 0.028) {
+  function burst(x, y, z, colors, n = 14, speed = 2.4, size = 0.028, paper = false) {
     for (let i = 0; i < n; i++) {
       const b = bit[nextBit], a = Math.random() * 6.28;
       b.p.set(x, y, z);
       b.v.set(Math.cos(a) * speed * Math.random(), speed * (0.5 + Math.random()), Math.sin(a) * speed * Math.random());
       b.life = 0.6 + Math.random() * 0.6;
       b.size = size * (0.6 + Math.random() * 0.8);
+      b.paper = paper;
       bits.setColorAt(nextBit, col.set(colors[i % colors.length]));
       nextBit = (nextBit + 1) % COUNT;
     }
@@ -103,12 +113,13 @@ export function createView(canvas, phone, play, portraits) {
   function stepBits(dt) {
     bit.forEach((b, i) => {
       b.life -= dt;
-      b.v.y -= 7 * dt;
+      b.v.y -= (b.paper ? 2.6 : 7) * dt;
+      if (b.paper) b.v.multiplyScalar(Math.exp(-1.6 * dt));
       b.p.addScaledVector(b.v, dt);
       if (b.p.y < 0.03) (b.p.y = 0.03), b.v.multiplyScalar(0.4);
       const s = b.life > 0 ? b.size * Math.min(1, b.life * 4) : 0;
       quat.setFromAxisAngle(vec.set(0.6, 0.8, 0), b.life * 9);
-      bits.setMatrixAt(i, mat4.compose(b.p, quat, vec.set(s, s, s)));
+      bits.setMatrixAt(i, mat4.compose(b.p, quat, vec.set(s, b.paper ? s * 0.08 : s, b.paper ? s * 0.6 : s)));
     });
     bits.instanceMatrix.needsUpdate = true;
   }
@@ -119,8 +130,15 @@ export function createView(canvas, phone, play, portraits) {
     return list;
   };
   const crumbKit = buildCrumb(), showCrumbs = pooled(crumbs, () => crumbKit.clone());
-  const puddle = new Kit().put('gloss', cyl(1, 1.04, 0.025, 26), 0xffdf5e, 0, 0.012, 0, { s: [POWERS.butter.r, 1, POWERS.butter.r * 0.8] })
-    .put('gloss', ball(0.16, 12), 0xffef9e, 0.2, 0.03, 0.1, { s: [1, 0.3, 1] }).build({ cast: false });
+  // Melted butter: an uneven, slightly domed pool.
+  const P = new THREE.LatheGeometry([[0, 0.03], [0.55, 0.029], [0.85, 0.025], [0.95, 0.017], [0.99, 0.007], [1, 0]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 72);
+  const at = P.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const a = Math.atan2(at.getZ(i), at.getX(i)), r = POWERS.butter.r * (0.9 + 0.09 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 5 + 2) + 0.03 * Math.sin(a * 11));
+    at.setXYZ(i, at.getX(i) * r, at.getY(i), at.getZ(i) * r * 0.86);
+  }
+  P.computeVertexNormals();
+  const puddle = new THREE.Mesh(P, new THREE.MeshPhysicalMaterial({ color: 0xe3b30f, roughness: 0.22, transparent: true, opacity: 0.86, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide }));
   const showPuddles = pooled(puddles, () => puddle.clone());
 
   // Draw everything once, off screen, so the first look into a room never stutters.
@@ -151,7 +169,7 @@ export function createView(canvas, phone, play, portraits) {
   const cam = { dist: 2.2, x: 0, z: 0, under: 0, bulk: 0, up: 0.4, eye: 3.1, roll: 0 };
 
   return {
-    renderer, camera, gus, burst, world, debris,
+    renderer, camera, gus, burst, world, debris, puff: effects.puff,
 
     round(info) {
       for (const i of items) scene.remove(i.group);
@@ -325,6 +343,8 @@ export function createView(canvas, phone, play, portraits) {
 
     render(dt) {
       stepBits(dt);
+      effects.update(dt, camera, world.late, world.lit);
+      if (lensPass) lensPass.uniforms.uTime.value += dt;
       composer ? composer.render(dt) : renderer.render(scene, camera);
       adapt(dt);
     },

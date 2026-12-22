@@ -155,3 +155,6 @@ export const TWISTS = {
   crumbs: { name: 'Crumb Party', hint: 'Power-ups everywhere.' },
   wax: { name: 'Fresh Wax', hint: 'The floors are slippery.' },
 };
+
+// Where the windows are: x, z and the direction they face into the room, in degrees.
+export const WINDOWS = [[-5.2, -14, 0], [9.4, -14, 0], [-16, -14, 0], [-11.4, -14, 0], [-20, -8.8, 90], [-20, 0.8, 90], [-20, 9, 90], [-9.6, 14, 180], [-16.4, 14, 180], [2, 14, 180], [20, -8, -90], [20, -3, -90], [20, 8, -90]];

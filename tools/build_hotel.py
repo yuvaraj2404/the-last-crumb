@@ -256,7 +256,7 @@ for w in CFG['WALLS']:
         for ww, dep, y, h in ((DOOR_W + 0.44, T + 0.14, DOOR_H, 0.26), (DOOR_W + 0.66, T + 0.3, DOOR_H + 0.26, 0.09)):
             trim.box('wood', *((w['at'], y, d, dep, h, ww) if w['axis'] == 'x' else (d, y, w['at'], ww, h, dep)), tile=2.2, step=0.5)
 
-WINDOWS = [(-5.2, -14, 0), (9.4, -14, 0), (-16, -14, 0), (-11.4, -14, 0), (-20, -8.8, 90), (-20, 0.8, 90), (-20, 9, 90), (-9.6, 14, 180), (-16.4, 14, 180), (2, 14, 180), (20, -8, -90), (20, -3, -90), (20, 8, -90)]
+WINDOWS = CFG['WINDOWS']
 
 
 def local(x, z, deg):

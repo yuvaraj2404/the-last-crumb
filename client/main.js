@@ -283,18 +283,18 @@ function onEvent({ k, x, z, name, kind, gus, left }) {
   const rat = round.role === 'rat';
   audio.play(k === 'squeak' && gus ? 'grumble' : k, x, z);
   if (k === 'swing') view.debris.sweep(x, z, round.role === 'gus' ? input.yaw : latest().g[2]);
-  if (k === 'whack') view.burst(x, 0.5, z, [0xffd94a, 0xffffff], 12, 2.6);
-  if (k === 'tunnel' || k === 'poof') view.burst(x, 0.3, z, [0xb8a690, 0x8f7c68], 16, 1.4, 0.035);
-  if (k === 'splat') view.burst(x, 1.2, z, [0xffffff, 0xf59ab5, 0xffe4ea], 60, 3.4, 0.06), hud.toast('The cake toppled! Wait for it to be rebuilt.');
+  if (k === 'whack') view.burst(x, 0.5, z, [0xffd94a, 0xffffff], 12, 2.6), view.puff(x, 0.15, z, 0xc9b79c, 7, 0.8, 0.45);
+  if (k === 'tunnel' || k === 'poof') view.burst(x, 0.3, z, [0xb8a690, 0x8f7c68], 8, 1.4, 0.014), view.puff(x, 0.2, z, k === 'poof' ? 0xf4efe6 : 0xb8a690, 12, 0.9, 0.7);
+  if (k === 'splat') view.burst(x, 1.2, z, [0xffffff, 0xf59ab5, 0xffe4ea], 60, 3.4, 0.05), view.puff(x, 0.6, z, 0xfff3ea, 8, 1.2, 0.4), hud.toast('The cake toppled! Wait for it to be rebuilt.');
   if (k === 'crumb') view.burst(x, 0.3, z, [0xffd98a, 0xf0b554], 12, 1.8, 0.022);
   if (k === 'power') view.burst(x, 0.4, z, [0xffffff, 0xffd94a], 12, 2);
   if (k === 'slip') hud.toast(rat ? 'Gus is down! Go, go, go!' : 'You slipped!');
   if (k === 'caught') {
     hud.toast(`${name} was caught.${left === null ? '' : left ? ` ${left} ${left === 1 ? 'life' : 'lives'} left.` : ' No lives left!'}`);
   }
-  if (k === 'free') view.burst(x, 1, z, CONFETTI, 16), hud.toast('The cage is open!');
-  if (k === 'deliver') view.burst(x, 0.8, z, CONFETTI, 30, 3), hud.toast(`${LOOT[kind].name} is home`);
-  if (k === 'cake') view.burst(x, 2, z, CONFETTI, 50, 4), hud.alert(rat ? 'Now get the cake!' : 'Guard the cake!', !rat, 2600);
+  if (k === 'free') view.burst(x, 1, z, CONFETTI, 16, 2.4, 0.04, true), hud.toast('The cage is open!');
+  if (k === 'deliver') view.burst(x, 0.8, z, CONFETTI, 30, 3, 0.04, true), hud.toast(`${LOOT[kind].name} is home`);
+  if (k === 'cake') view.burst(x, 2, z, CONFETTI, 50, 4, 0.045, true), hud.alert(rat ? 'Now get the cake!' : 'Guard the cake!', !rat, 2600);
   if (k === 'whistle') hud.alert(rat ? 'Whistle! Freeze!' : 'Watch who moves', rat, (WHISTLE.warn + WHISTLE.hold) * 1000);
 }
 

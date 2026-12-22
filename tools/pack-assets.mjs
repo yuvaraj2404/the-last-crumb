@@ -9,6 +9,8 @@ import sharp from 'sharp';
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 fs.mkdirSync('public/models/phone', { recursive: true });
+// Floors and big wall patterns: rats see these from a few centimetres away.
+const SHARP = /^(parquet|medallion|marble|checker|floortile|planks|ruggreen|rugred|panels)_(Diffuse|nor_gl)/;
 const SIZE = { rat: 1024, gus: 1024, items: 512, hotel: 512, props: 256 };
 for (const f of process.argv.length > 2 ? process.argv.slice(2) : fs.readdirSync('raw/out').filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4))) {
   const doc = await io.read(`raw/out/${f}.glb`);
@@ -24,7 +26,7 @@ for (const f of process.argv.length > 2 ? process.argv.slice(2) : fs.readdirSync
   // Phones get smaller pictures, and much smaller bump and shine maps: less to download and to hold in memory.
   for (const [folder, limit, dataLimit] of [['', size, size], ['phone/', Math.min(512, size), Math.min(256, size)]]) {
     await Promise.all(originals.map(async ([t, image, data]) => {
-      const to = data ? dataLimit : limit;
+      const to = !folder && SHARP.test(t.getName()) ? 1024 : data ? dataLimit : limit;
       t.setImage(await sharp(image).resize(to, to, { withoutEnlargement: true }).webp(data ? { quality: 88, smartSubsample: true, effort: 6 } : { quality: 82, effort: 6 }).toBuffer()).setMimeType('image/webp');
     }));
     await io.write(`public/models/${folder}${f}.glb`, doc);

@@ -13,7 +13,7 @@ The Crumb family of rats has lived in the walls of the Grand Marigold Hotel for 
 5. **Twist.** From the second round on: Blackout, Rat Convention, Crumb Party or Fresh Wax. Gus has a whistle that freezes ordinary rats, so whoever moves is a player.
 6. **Cake.** Bring it all home and the cake trolley unlocks. Gallop with it for two seconds and it topples.
 
-Rats win when the cake reaches the rat hole. Gus wins when every rat is caged or the sun rises. The Gus role rotates; a bot plays him for groups of 1-2 or when the host asks.
+Rats win when the cake reaches a rat hole. There are two, in opposite corners, so Gus cannot guard both. Gus wins when every rat is caged or the sun rises. The Gus role rotates; a bot plays him for groups of 1-2 or when the host asks.
 With nobody left to help, one or two rats wriggle out by themselves after 6 seconds: one rat has three lives, two share four. Three or more lose as soon as all are caged.
 
 ## Look and feel
@@ -44,3 +44,8 @@ Only for show (each screen): apples, goblets, bottles and croissants that get kn
 
 ## Done means
 Rules tests pass; several real browser clients can join one room, play a full round, win and lose; laptop and phone layouts both playable; no console errors.
+
+## Later additions
+- **Dropouts:** a player who loses connection keeps their place for 20 seconds; a bot covers for an absent Gus.
+- **Pause menu:** Esc or the menu button: look speed, resume, leave the room.
+- **Look:** AgX film colours, reflections that follow each room's walls, fine grain on surfaces up close, dust in the air, light through the windows, soft smoke. Phones load smaller pictures from `public/models/phone/`.

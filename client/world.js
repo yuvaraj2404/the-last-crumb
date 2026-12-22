@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { ROOMS } from '../shared/config.js';
+import { ROOMS, WALL_H } from '../shared/config.js';
 import { blocked } from '../shared/collide.js';
 import { A } from './assets.js';
+import { grainTexture } from './effects.js';
 
 const LAMP = { lobby: [-14, 4.6, -4.2], ballroom: [2, 4.4, -5], kitchen: [15.6, 4.2, -5], laundry: [-12.6, 4.2, 8.7], hall: [1, 4.9, 9], pantry: [14, 4.2, 9.6] };
 
@@ -51,17 +52,29 @@ const VISIBLE = Object.fromEntries(ROOMS.map((a) => [a.id, new Set(ROOMS.filter(
 }).map((r) => r.id))]));
 const roomAt = (p) => ROOMS.find((q) => p.x >= q.x0 && p.x < q.x1 && p.z >= q.z0 && p.z < q.z1);
 
-const shared = { uBake: { value: new THREE.Color(1, 1, 1) }, uTorch: { value: 0 } };
+const shared = { uBake: { value: new THREE.Color(1, 1, 1) }, uTorch: { value: 0 }, uGrain: { value: null } };
+/** Where each room's reflection picture is taken from. */
+const middle = (r) => new THREE.Vector3((r.x0 + r.x1) / 2 + 0.6, 2.2, (r.z0 + r.z1) / 2 + 1.6);
 
 /** Uses the light stored in the lightmap or vertex colours instead of the live lamps; lamps only add highlights. */
-function bakedLight(m, lamp) {
+function bakedLight(m, room) {
   const vertex = !m.lightMap;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, { uLamp: { value: new THREE.Vector3(...lamp) } });
+    Object.assign(s.uniforms, shared, { uLamp: { value: new THREE.Vector3(...LAMP[room.id]) }, uAt: { value: middle(room) }, uLow: { value: new THREE.Vector3(room.x0, 0, room.z0) }, uHigh: { value: new THREE.Vector3(room.x1, WALL_H, room.z1) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;\nuniform vec3 uBake, uLamp;\nuniform float uTorch;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;\nuniform vec3 uBake, uLamp, uAt, uLow, uHigh;\nuniform float uTorch;\nuniform sampler2D uGrain;')
+      // Fine grain close to the eye, and smudges that break up the shine.
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        #ifdef USE_MAP
+          float closeUp = 1.0 - smoothstep(0.5, 4.0, length(vViewPosition));
+          diffuseColor.rgb *= 1.0 + (texture2D(uGrain, vMapUv * 11.0).r - 0.5) * 0.5 * closeUp;
+        #endif`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        #ifdef USE_MAP
+          roughnessFactor = clamp(roughnessFactor * (1.0 + (texture2D(uGrain, vMapUv * 1.3).g - 0.5) * 0.8 * smoothstep(0.75, 0.35, roughnessFactor)), 0.04, 1.0);
+        #endif`)
       .replace('#include <color_fragment>', '')
       .replace('#include <lights_fragment_maps>', `
         vec3 stored = ${vertex ? 'vColor.rgb' : 'texture2D(lightMap, vLightMapUv).rgb'};
@@ -72,9 +85,14 @@ function bakedLight(m, lamp) {
         reflectedLight.directDiffuse *= uTorch;
         irradiance = baked * PI * relief;
         float open = min(1.0, dot(baked, vec3(0.4)) * 1.5);
-        reflectedLight.directSpecular *= max(open, uTorch);
+        reflectedLight.directSpecular *= max(open * 0.3, uTorch); // the reflection below already shows the lamps
         #ifdef USE_ENVMAP
-          radiance = getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * open;
+          // Follow the reflected ray to the wall it hits, so reflections sit where they should.
+          vec3 ray = reflect(-geometryViewDir, geometryNormal);
+          ray = normalize((vec4(mix(ray, geometryNormal, pow4(material.roughness)), 0.0) * viewMatrix).xyz);
+          vec3 from = clamp(vWorld, uLow + 0.01, uHigh - 0.01), reach = max((uHigh - from) / ray, (uLow - from) / ray);
+          ray = from + ray * min(min(reach.x, reach.y), reach.z) - uAt;
+          radiance = textureLod(envMap, envMapRotation * ray, roughnessToMip(material.roughness)).rgb * envMapIntensity * open;
         #endif`);
   };
   m.customProgramCacheKey = () => 'baked' + vertex;
@@ -82,6 +100,7 @@ function bakedLight(m, lamp) {
 }
 
 export function createWorld(scene, renderer, portraits) {
+  shared.uGrain.value = grainTexture();
   const windowMat = new THREE.MeshBasicMaterial({ map: outside(true) }), dawnMat = new THREE.MeshBasicMaterial({ map: outside(false), transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const special = {
     window: windowMat,
@@ -118,7 +137,7 @@ export function createWorld(scene, renderer, portraits) {
       for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = renderer.userData.phone ? 4 : 12;
       if (name.includes('jacquard')) m.color.setRGB(0.5, 0.62, 0.62); // calmer red
       if (name.includes('mirror')) Object.assign(m, { roughnessMap: null, metalnessMap: null, roughness: 0.16, metalness: 0.85 }); // clean the old glass
-      made.set(key, bakedLight(m, LAMP[room] ?? LAMP.ballroom));
+      made.set(key, bakedLight(m, ROOMS.find((r) => r.id === (room ?? 'ballroom'))));
       byRoom[room ?? 'ballroom'].push(m);
     }
     o.material = made.get(key);
@@ -152,11 +171,11 @@ export function createWorld(scene, renderer, portraits) {
   // Photograph each room from its middle: those pictures become the reflections.
   const env = {};
   function reflections() {
-    const target = new THREE.WebGLCubeRenderTarget(renderer.userData.phone ? 128 : 256, { type: THREE.HalfFloatType }), cube = new THREE.CubeCamera(0.1, 60, target), pm = new THREE.PMREMGenerator(renderer);
+    const target = new THREE.WebGLCubeRenderTarget(renderer.userData.phone ? 128 : 512, { type: THREE.HalfFloatType }), cube = new THREE.CubeCamera(0.1, 60, target), pm = new THREE.PMREMGenerator(renderer);
     const tone = renderer.toneMapping;
     renderer.toneMapping = THREE.NoToneMapping;
     for (const r of ROOMS) {
-      cube.position.set((r.x0 + r.x1) / 2 + 0.6, 2.2, (r.z0 + r.z1) / 2 + 1.6);
+      cube.position.copy(middle(r));
       cube.update(renderer, scene);
       env[r.id] = pm.fromCubemap(target.texture).texture;
       for (const m of byRoom[r.id]) (m.envMap = env[r.id]), (m.needsUpdate = true);
@@ -171,6 +190,8 @@ export function createWorld(scene, renderer, portraits) {
   let dark = 0, clock = 0;
   return {
     torch, reflections,
+    get late() { return dawnMat.opacity; },
+    get lit() { return 1 - dark; },
     cull(p) {
       const from = roomAt(p);
       if (from) for (const [o, room] of sorted) o.visible = VISIBLE[from.id].has(room);
@@ -183,6 +204,7 @@ export function createWorld(scene, renderer, portraits) {
       const late = Math.max(0, (progress - 0.45) / 0.55);
       shared.uBake.value.lerpColors(night, sunrise, late).multiplyScalar(lit * flicker);
       shared.uTorch.value = dark;
+      special.flame.color.setRGB(5, 2.6, 0.9).multiplyScalar(0.9 + Math.sin(clock * 13) * 0.07 + Math.sin(clock * 31) * 0.05);
       for (const l of lamps) l.intensity = l.userData.power * lit * flicker;
       dawnMat.opacity = late;
       for (const m of pictures) m.color.setScalar(0.8 * lit);

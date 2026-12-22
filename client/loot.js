@@ -6,6 +6,8 @@ const HALF = Math.PI / 2;
 const item = (name) => {
   const o = (A.items.scene.getObjectByName(name) ?? A.props.scene.getObjectByName(name)).clone();
   o.traverse((m) => m.isMesh && ((m.castShadow = true), (m.receiveShadow = false)));
+  // Cut stones: hard facets that mirror the room, which is what makes a diamond look like one.
+  if (name === 'ring') o.traverse((m) => m.isMesh && m.material.name === 'diamond' && Object.assign(m.material, { metalness: 1, roughness: 0.02, envMapIntensity: 2.6, flatShading: true, vertexColors: false, normalMap: null, needsUpdate: true }));
   return new THREE.Group().add(o);
 };
 

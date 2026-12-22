@@ -1,0 +1,162 @@
+import * as THREE from 'three';
+import { WINDOWS, ROOMS, WALL_H } from '../shared/config.js';
+
+/** A soft round picture: a plain glow, or a lumpy puff of smoke. */
+function soft(lumpy) {
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = c.height = 128;
+  const blob = (x, y, r, a) => {
+    const f = g.createRadialGradient(x, y, 0, x, y, r);
+    for (let i = 0; i <= 6; i++) f.addColorStop(i / 6, `rgba(255,255,255,${a * (1 - i / 6) ** 2})`);
+    g.fillStyle = f;
+    g.fillRect(0, 0, 128, 128);
+  };
+  if (!lumpy) blob(64, 64, 64, 1);
+  else for (let i = 0; i < 26; i++) {
+    const a = i * 2.4, r = 5.4 * Math.sqrt(i), size = 16 + ((i * 37) % 17);
+    blob(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, size, 0.34);
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+/** Dust in the air, smoke puffs and light falling through the windows. */
+export function createEffects(scene, phone) {
+  const smokeMap = soft(true), glowMap = soft(false), uniforms = { uTime: { value: 0 }, uEye: { value: new THREE.Vector3() }, uLight: { value: 1 }, uScale: { value: 500 }, map: { value: glowMap } };
+
+  // ---------- dust: one box of specks that wraps around the camera ----------
+  const N = phone ? 110 : 320, spots = new Float32Array(N * 3);
+  for (let i = 0; i < N * 3; i++) spots[i] = Math.random() * 7;
+  const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(spots, 3)), new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float uTime, uScale; uniform vec3 uEye; varying float vA;
+      void main() {
+        float s = fract(position.x * 7.31 + position.z * 3.17);
+        vec3 p = position + vec3(sin(uTime * 0.21 + s * 40.0) * 0.3 + uTime * 0.03, sin(uTime * 0.17 + s * 23.0) * 0.25 - uTime * 0.012, cos(uTime * 0.19 + s * 31.0) * 0.3);
+        p = uEye - 3.5 + mod(p - uEye + 3.5, 7.0);
+        vec4 v = viewMatrix * vec4(p, 1.0);
+        float d = length(v.xyz);
+        vA = smoothstep(0.25, 0.9, d) * (1.0 - smoothstep(2.2, 3.4, d)) * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (0.5 + s) + s * 50.0), 3.0));
+        gl_PointSize = clamp((0.006 + 0.007 * s) * uScale / max(d, 0.2), 1.5, 14.0);
+        gl_Position = projectionMatrix * v;
+      }`,
+    fragmentShader: `uniform sampler2D map; uniform float uLight; varying float vA;
+      void main() { gl_FragColor = vec4(vec3(1.0, 0.8, 0.52) * 0.55, texture2D(map, gl_PointCoord).a * vA * uLight); }`,
+  }));
+  dust.frustumCulled = false;
+  scene.add(dust);
+
+  // ---------- light through the windows: cold and faint at night, warm at sunrise ----------
+  const pos = [], uv = [], index = [];
+  for (const [x, z, deg] of WINDOWS) {
+    const a = (deg * Math.PI) / 180, room = ROOMS.find((r) => x + Math.sin(a) > r.x0 && x + Math.sin(a) < r.x1 && z + Math.cos(a) > r.z0 && z + Math.cos(a) < r.z1);
+    if (!room) continue;
+    const deep = Math.min(5.2, (Math.abs(Math.sin(a)) > 0.5 ? room.x1 - room.x0 : room.z1 - room.z0) - 0.5);
+    for (let k = -2; k <= 2; k++) {
+      const n = pos.length / 3, side = k * 0.4;
+      for (const [out, y] of [[0.12, 2.4], [0.12, 5.4], [deep, 0.02], [deep, 2.2]]) {
+        const u = side * (1 + (out / deep) * 0.5);
+        pos.push(x + Math.cos(a) * u + Math.sin(a) * out, Math.min(y, WALL_H), z - Math.sin(a) * u + Math.cos(a) * out);
+      }
+      uv.push(0, 0, 0, 1, 1, 0, 1, 1);
+      index.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+    }
+  }
+  const beams = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)).setIndex(index);
+  const beamColor = { value: new THREE.Color() }, night = new THREE.Color(0.35, 0.5, 1).multiplyScalar(0.014), dawn = new THREE.Color(1, 0.62, 0.3).multiplyScalar(0.17);
+  const shafts = new THREE.Mesh(beams, new THREE.ShaderMaterial({
+    uniforms: { uColor: beamColor }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; varying float vNear; void main() { vUv = uv; vec4 v = modelViewMatrix * vec4(position, 1.0); vNear = length(v.xyz); gl_Position = projectionMatrix * v; }',
+    fragmentShader: `uniform vec3 uColor; varying vec2 vUv; varying float vNear;
+      void main() {
+        float edge = smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.7, vUv.y), bars = 0.75 + 0.25 * smoothstep(0.02, 0.07, abs(fract(vUv.y * 3.0) - 0.5));
+        gl_FragColor = vec4(uColor * edge * bars * pow(max(0.0, 1.0 - vUv.x), 1.4) * smoothstep(0.02, 0.12, vUv.x) * smoothstep(0.2, 1.4, vNear), 1.0);
+      }`,
+  }));
+  shafts.frustumCulled = false;
+  scene.add(shafts);
+
+  // ---------- smoke ----------
+  const puffs = Array.from({ length: phone ? 18 : 36 }, () => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeMap, transparent: true, depthWrite: false, opacity: 0 }));
+    s.visible = false;
+    scene.add(s);
+    return { s, v: new THREE.Vector3(), age: 1, life: 1, size: 1, strong: 1 };
+  });
+  let next = 0, light = 1;
+
+  return {
+    /** Tints are plain colours; the smoke gets darker when the lights go out. */
+    puff(x, y, z, color, n = 6, size = 0.5, strong = 0.5) {
+      for (let i = 0; i < n; i++) {
+        const p = puffs[next], a = Math.random() * 6.28, r = Math.random();
+        next = (next + 1) % puffs.length;
+        p.s.position.set(x + Math.cos(a) * r * size * 0.4, y + Math.random() * size * 0.3, z + Math.sin(a) * r * size * 0.4);
+        p.v.set(Math.cos(a) * size * r * 1.6, size * (0.3 + Math.random() * 0.6), Math.sin(a) * size * r * 1.6);
+        Object.assign(p, { age: 0, life: 0.7 + Math.random() * 0.7, size: size * (0.6 + Math.random() * 0.6), strong });
+        p.s.material.color.set(color).multiplyScalar(0.75 * light + 0.05);
+        p.s.material.rotation = a;
+        p.s.visible = true;
+      }
+    },
+    /** late: 0 = night, 1 = sunrise. lit: 1 = lamps on, 0 = dark. */
+    update(dt, camera, late, lit) {
+      light = lit;
+      uniforms.uTime.value += dt;
+      uniforms.uEye.value.copy(camera.position);
+      uniforms.uLight.value = 0.15 + 0.85 * lit;
+      uniforms.uScale.value = innerHeight / Math.tan((camera.fov * Math.PI) / 360);
+      beamColor.value.lerpColors(night, dawn, late);
+      for (const p of puffs) {
+        if (!p.s.visible) continue;
+        const t = (p.age += dt / p.life);
+        if (t >= 1) { p.s.visible = false; continue; }
+        p.v.multiplyScalar(Math.exp(-2.6 * dt));
+        p.s.position.addScaledVector(p.v, dt);
+        p.s.scale.setScalar(p.size * (0.45 + 1.1 * Math.sqrt(t)));
+        p.s.material.opacity = p.strong * Math.min(1, t * 8) * (1 - t) ** 1.5;
+      }
+    },
+  };
+}
+
+/** Fine grain (red) and larger smudges (green), repeating without seams. */
+export function grainTexture() {
+  const S = 256, data = new Uint8Array(S * S * 4), sum = new Float32Array(S * S), rnd = (n) => Float32Array.from({ length: n * n }, Math.random);
+  for (const [cells, weight] of [[8, 0.42], [16, 0.28], [32, 0.18], [64, 0.12]]) {
+    const v = rnd(cells);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const fx = (x / S) * cells, fy = (y / S) * cells, x0 = fx | 0, y0 = fy | 0, x1 = (x0 + 1) % cells, y1 = (y0 + 1) % cells;
+      const u = (fx - x0) ** 2 * (3 - 2 * (fx - x0)), w = (fy - y0) ** 2 * (3 - 2 * (fy - y0));
+      sum[y * S + x] += weight * ((v[y0 * cells + x0] * (1 - u) + v[y0 * cells + x1] * u) * (1 - w) + (v[y1 * cells + x0] * (1 - u) + v[y1 * cells + x1] * u) * w);
+    }
+  }
+  const fine = rnd(S), at = (x, y) => fine[((y + S) % S) * S + ((x + S) % S)];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = (y * S + x) * 4, f = at(x, y) * 0.4 + (at(x - 1, y) + at(x + 1, y) + at(x, y - 1) + at(x, y + 1)) * 0.15;
+    data[i] = (0.5 + (f - 0.5) * 1.7) * 255;
+    data[i + 1] = Math.min(1, Math.max(0, 0.5 + (sum[y * S + x] - 0.5) * 1.8)) * 255;
+    data[i + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, S, S);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = t.needsUpdate = true;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** The last touch on a computer screen: darker corners and a little film grain. */
+export const LENS = {
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; varying vec2 vUv;
+    float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      vec2 d = vUv - 0.5;
+      c.rgb *= 1.0 - 0.3 * smoothstep(0.12, 0.62, dot(d, d) * 1.25);
+      c.rgb += (hash(gl_FragCoord.xy + fract(uTime) * 517.0) - 0.5) * 0.022;
+      gl_FragColor = c;
+    }`,
+};
