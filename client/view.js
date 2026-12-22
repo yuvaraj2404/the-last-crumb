@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { LOOT, POWERS, PROPS, BOUNDS, CAKE_START, F } from '../shared/config.js';
 import { WALL_BOXES, blocked } from '../shared/collide.js';
-import { createWorld } from './world.js';
+import { createWorld, shine } from './world.js';
 import { Rat, Gus, buildCage, buildHandBroom, fur } from './chars.js';
 import { buildLoot, buildCrumb } from './loot.js';
 import { freeCopies, prepare } from './assets.js';
@@ -37,13 +37,14 @@ export async function createView(canvas, phone, play, portraits) {
   const debris = createDebris(scene, play), effects = createEffects(scene, phone);
 
   // ---------- picture quality ----------
-  let ratio = Math.min(devicePixelRatio, 1.5), composer = null, lensPass = null;
+  let ratio = Math.min(devicePixelRatio, 1.5), composer = null, lensPass = null, mirror = null;
   if (!phone) {
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
     composer.addPass(new RenderPass(scene, camera));
     composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.14, 0.5, 1.6));
     composer.addPass(new OutputPass());
     composer.addPass((lensPass = new ShaderPass(LENS)));
+    mirror = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   }
   function resize() {
     const w = innerWidth, h = innerHeight;
@@ -51,6 +52,7 @@ export async function createView(canvas, phone, play, portraits) {
     renderer.setSize(w, h, false);
     composer?.setPixelRatio(ratio);
     composer?.setSize(w, h);
+    mirror?.setSize(Math.ceil((w * ratio) / 2), Math.ceil((h * ratio) / 2));
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -58,7 +60,7 @@ export async function createView(canvas, phone, play, portraits) {
   resize();
   if (phone) fur.amount = 0.6;
   let slow = 0, frames = 0, spent = 0;
-  /** Thins the fur, lowers the resolution, then drops the glow, on machines that cannot keep up. */
+  /** Drops the floor mirror, thins the fur, lowers the resolution, then drops the glow, on machines that cannot keep up. */
   function adapt(dt) {
     if (document.hidden || dt > 0.2) return;
     spent += dt;
@@ -67,7 +69,8 @@ export async function createView(canvas, phone, play, portraits) {
     frames = spent = 0;
     if (slow < 2) return;
     slow = 0;
-    if (fur.amount > 0.3) fur.amount *= 0.6;
+    if (mirror) (mirror.dispose(), (mirror = null), (shine.uMirrorOn.value = 0), (shine.uMirror.value = blank));
+    else if (fur.amount > 0.3) fur.amount *= 0.6;
     else if (ratio > 0.8) ratio = Math.max(0.75, ratio * 0.8);
     else if (composer) (composer.dispose(), (composer = null));
     else return;
@@ -84,6 +87,9 @@ export async function createView(canvas, phone, play, portraits) {
   hand.visible = false;
   camera.add(hand);
   scene.add(camera, gus.group, cage);
+  // Layer 1 is what the floor mirror leaves out.
+  camera.layers.enable(1);
+  for (const o of [hand, ...effects.unseen]) o.traverse((m) => m.layers.set(1));
   gus.group.visible = cage.visible = false;
 
   const ringGeo = new THREE.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2);
@@ -170,7 +176,41 @@ export async function createView(canvas, phone, play, portraits) {
     freeCopies(renderer);
   }
 
-  let clock = 0;
+  // ---------- floor mirror: the scene once more, seen from under the floor ----------
+  const below = new THREE.PerspectiveCamera(), ahead = new THREE.Vector3(), cut = new THREE.Plane(), slab = new THREE.Vector4(), corner = new THREE.Vector4(), blank = shine.uMirror.value;
+  function reflect() {
+    const m = camera.matrixWorld.elements;
+    below.position.set(m[12], -m[13], m[14]);
+    below.up.set(m[4], -m[5], m[6]);
+    below.lookAt(ahead.set(m[12] - m[8], -m[13] + m[9], m[14] - m[10]));
+    below.updateMatrixWorld();
+    below.projectionMatrix.copy(camera.projectionMatrix);
+    // Tilt the near plane onto the floor (Lengyel's trick), or the floor's own underside would fill the picture.
+    const p = below.projectionMatrix.elements;
+    cut.normal.set(0, 1, 0);
+    cut.constant = -0.015;
+    cut.applyMatrix4(below.matrixWorldInverse);
+    slab.set(cut.normal.x, cut.normal.y, cut.normal.z, cut.constant);
+    corner.set((Math.sign(slab.x) + p[8]) / p[0], (Math.sign(slab.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]);
+    slab.multiplyScalar(2 / slab.dot(corner));
+    p[2] = slab.x;
+    p[6] = slab.y;
+    p[10] = slab.z + 1;
+    p[14] = slab.w;
+    below.projectionMatrixInverse.copy(below.projectionMatrix).invert();
+    shine.uMirror.value = blank; // a picture cannot be read while it is being drawn
+    shine.uMirrorOn.value = 0;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(mirror);
+    renderer.render(scene, below);
+    renderer.setRenderTarget(null);
+    renderer.shadowMap.autoUpdate = true;
+    shine.uMirrorAt.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(below.projectionMatrix).multiply(below.matrixWorldInverse);
+    shine.uMirror.value = mirror.texture;
+    shine.uMirrorOn.value = 1;
+  }
+
+  let clock = 0, trauma = 0;
   const cam = { dist: 2.2, x: 0, z: 0, under: 0, bulk: 0, up: 0.4, eye: 3.1, roll: 0 };
 
   return {
@@ -187,12 +227,14 @@ export async function createView(canvas, phone, play, portraits) {
         scene.add(group);
         ring.visible = false;
         if (!info) group.position.set(CAKE_START.x, 0, CAKE_START.z);
-        items.push({ group, model, ring, r: LOOT[kind].r, sway: 0, tip: 0 });
+        items.push({ group, model, ring, r: LOOT[kind].r, sway: 0, tip: 0, lift: 0, jolt: 0 });
       }
       for (const [id, r] of rats) scene.remove(r.group), r.dispose(), rats.delete(id);
       cage.visible = gus.group.visible = !!info;
       if (info) cage.position.set(info.cage.x, 0, info.cage.z);
       hand.visible = info?.role === 'gus';
+      shine.uWax.value = info?.twist === 'wax' ? 1 : 0;
+      trauma = 0;
       showCrumbs(0);
       showPuddles(0);
       debris.reset();
@@ -213,6 +255,7 @@ export async function createView(canvas, phone, play, portraits) {
         }
         if (m.hatKind !== r.hat) m.wear((m.hatKind = r.hat));
         const v = Math.hypot(r.x - m.x, r.z - m.z) / Math.max(dt, 0.001);
+        if (v > 0.2) m.back = !!(r.flags & F.CARRY) && (r.x - m.x) * Math.sin(r.yaw) + (r.z - m.z) * Math.cos(r.yaw) < 0;
         m.speed += (Math.min(v, 9) - m.speed) * damp(14, dt);
         (m.x = r.x), (m.z = r.z);
         m.group.position.set(r.x, 0, r.z);
@@ -248,6 +291,9 @@ export async function createView(canvas, phone, play, portraits) {
         const it = items[i];
         if (!it) return;
         it.group.visible = s.state !== 2;
+        const v = Math.hypot(s.x - it.group.position.x, s.z - it.group.position.z) / Math.max(dt, 0.001);
+        it.lift += ((s.carriers ? 1 : 0) - it.lift) * damp(10, dt);
+        it.jolt += ((s.carriers ? Math.min(1, v / 1.5) : 0) - it.jolt) * damp(10, dt);
         it.group.position.set(s.x, 0, s.z);
         it.model.rotation.y = s.yaw;
         it.ring.visible = glow && s.state === 1 && !s.carriers;
@@ -263,7 +309,7 @@ export async function createView(canvas, phone, play, portraits) {
           const [lx, lz] = it.lean ?? [0, 0], n = Math.hypot(lx, lz), a = toppled || it.tip ? (n * (1 - it.tip) + 1.42 * it.tip) / (n || 1) : 1;
           const c = Math.cos(s.yaw), q = Math.sin(s.yaw), x = (lx * c - lz * q) * a, z = (lx * q + lz * c) * a;
           tiers.rotation.set(z, 0, -x);
-        } else it.model.position.y = s.carriers ? 0.06 + Math.abs(Math.sin(clock * 12)) * 0.03 : 0;
+        } else it.model.position.y = it.lift * 0.05 + it.jolt * Math.abs(Math.sin(clock * 12)) * 0.03; // it only bumps along while it moves
       });
     },
 
@@ -333,23 +379,40 @@ export async function createView(canvas, phone, play, portraits) {
       this.lens(60);
     },
 
+    /** Shakes the camera. strong: 0..1; the farther from (x, z), the weaker. Not for people who asked for less motion. */
+    kick(strong, x, z) {
+      const d = Math.hypot(x - camera.position.x, z - camera.position.z);
+      if (!calm) trauma = Math.max(trauma, strong / (1 + (d / 3.5) ** 2));
+    },
+
     /** Keeps a sensible width of view on tall phone screens. */
     lens(fov) {
       const f = camera.aspect < 1 ? Math.min(88, (Math.atan(Math.tan((fov * Math.PI) / 360) * Math.min(1.7, 0.86 / camera.aspect)) * 360) / Math.PI) : fov;
       if (Math.abs(camera.fov - f) > 0.01) (camera.fov = f), camera.updateProjectionMatrix();
+      if (trauma) {
+        const s = trauma * trauma, t = performance.now() / 1000;
+        camera.rotateX(Math.sin(t * 51) * s * 0.035);
+        camera.rotateY(Math.sin(t * 43 + 1) * s * 0.03);
+        camera.rotateZ(Math.sin(t * 37 + 2) * s * 0.045);
+      }
       camera.updateMatrixWorld();
       world.cull(camera.position);
     },
 
-    torch(x, y, z, yaw, pitch) {
+    /** shown: rats see the beam; Gus, who stands inside it, does not. */
+    torch(x, y, z, yaw, pitch, shown) {
+      world.torch.userData.power = shown ? 80 : 190; // Gus hunts by this light; in the eyes of a rat it would only be white
       world.torch.position.set(x, y, z);
       world.torch.target.position.set(x + Math.sin(yaw) * 5, y + Math.tan(pitch) * 5, z + Math.cos(yaw) * 5);
+      effects.beam(world.torch.position, world.torch.target.position, shown ? (1 - world.lit) * 0.42 : 0);
     },
 
     render(dt) {
+      trauma = Math.max(0, trauma - dt * 1.6);
       stepBits(dt);
       effects.update(dt, camera, world.late, world.lit);
       if (lensPass) lensPass.uniforms.uTime.value += dt;
+      if (mirror) reflect();
       composer ? composer.render(dt) : renderer.render(scene, camera);
       adapt(dt);
     },

@@ -319,6 +319,72 @@ test('physics: loot has weight, slides on, turns with the pull; the cake survive
   assert(ride(true, 4).fell, 'galloping topples it');
 });
 
+test('grabbing: no leaps, pushing stays straight, nothing passes through tables, walls or rats', () => {
+  const { game } = room(2, { bot: true });
+  game.gus.stun = 1e9;
+  game.npcs = [];
+  const [p, q] = ['p0', 'p1'].map((id) => game.players.get(id));
+  const hold = (r, item, dx, dz) => {
+    Object.assign(r, { x: item.x + dx, z: item.z + dz, dx: 0, dz: 0, run: false, state: 'free', carry: null });
+    game.message(r.id, { t: 'a' });
+    assert.equal(r.carry, item);
+  };
+  const put = (kind, x, z) => {
+    for (const r of [p, q]) if (r.carry) game.letGo(r);
+    game.items.forEach((i) => (i.state = 'home'));
+    return Object.assign(game.items[0], { tall: false, kind, ...C.LOOT[kind], state: 'free', x, z, yaw: 0, vx: 0, vz: 0, spin: 0 });
+  };
+  const pull = (dx, dz, t, each, who = [p]) => run(game, t, () => (who.forEach((r) => Object.assign(r, { dx, dz, heard: game.time })), each?.()));
+  const gap = (item) => Math.hypot(p.x - item.x, p.z - item.z);
+
+  // Grabbed from the edge of its reach, the rat walks up to the thing instead of appearing beside it.
+  let item = put('gateau', 2, 0), last = null, leap = 0;
+  hold(p, item, 0, -1.8);
+  last = { x: p.x, z: p.z };
+  pull(0, 0, 1, () => ((leap = Math.max(leap, Math.hypot(p.x - last.x, p.z - last.z))), (last = { x: p.x, z: p.z })));
+  assert(leap < 0.3, `leapt ${leap}`);
+  assert(Math.abs(gap(item) - item.r - 0.3) < 0.05, 'ends up holding on');
+
+  // Pushed from behind, slightly off centre: it goes straight and the rat stays behind it.
+  item = put('gateau', 2, -8);
+  hold(p, item, 0.25, -0.85);
+  pull(0, 1, 2.5);
+  assert(p.z < item.z - 0.7, `rat is at ${p.z - item.z} from it`);
+  assert(item.z > -7 && Math.abs(item.x - 2) < 0.3, `went to ${item.x}, ${item.z}`);
+
+  // A tall bust has to go round a table; a gateau fits underneath.
+  const table = C.PROPS.find((t) => t.kind === 'table'), nearest = (kind) => {
+    const i = put(kind, table.x, table.z + 2.6);
+    let near = 9;
+    hold(p, i, 0, -(i.r + 0.3));
+    pull(0, -1, 7, () => (near = Math.min(near, Math.hypot(i.x - table.x, i.z - table.z))));
+    return near;
+  };
+  assert(nearest('bust') > table.r, 'bust stays out');
+  assert(nearest('gateau') < 0.5, 'gateau slides under');
+
+  // Between the wall and the loot there is still room for a rat.
+  item = put('bust', 5, 2);
+  hold(p, item, 0, 0.85);
+  pull(0, 1, 2);
+  assert(gap(item) > item.r + 0.15, `squeezed to ${gap(item)}`);
+
+  // Heavy things stop soon after everybody stops pulling.
+  item = put('bust', 2, 2);
+  hold(p, item, 0, -0.85);
+  pull(0, -1, 2);
+  const z = item.z;
+  pull(0, 0, 1.5);
+  assert(z - item.z < 0.5, `slid ${z - item.z}`);
+
+  // Rats on both sides of the cake still get it through a door.
+  item = put('cake', 1, 1.5);
+  hold(p, item, 1.25, 0);
+  hold(q, item, -1.25, 0);
+  pull(0, 1, 5, null, [p, q]);
+  assert(item.z > 5, `cake stuck at ${item.z}`);
+});
+
 test('a short dropout keeps your seat, a long one frees it, and secrets stay secret', () => {
   const { game, inbox, last } = room(3);
   const gus = game.gus.pid, rat = game.rats()[0];

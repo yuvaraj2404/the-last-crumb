@@ -50,21 +50,25 @@ const VISIBLE = Object.fromEntries(ROOMS.map((a) => [a.id, new Set(ROOMS.filter(
   for (let i = 0; i < 6000; i++) if (a === b || blocked(...spot(a), ...spot(b)) === 1) return true;
   return false;
 }).map((r) => r.id))]));
+const SHADOW = 0.85; // how firmly moving things sit on the floor
 const roomAt = (p) => ROOMS.find((q) => p.x >= q.x0 && p.x < q.x1 && p.z >= q.z0 && p.z < q.z1);
 
 const shared = { uBake: { value: new THREE.Color(1, 1, 1) }, uTorch: { value: 0 }, uGrain: { value: null } };
+/** Polished floors: what the live mirror sees (view.js fills it in), and how freshly waxed they are. */
+export const shine = { uMirror: { value: null }, uMirrorAt: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uWax: { value: 0 } };
+const POLISHED = /parquet|medallion|marble|floortile|checker/;
 /** Where each room's reflection picture is taken from. */
 const middle = (r) => new THREE.Vector3((r.x0 + r.x1) / 2 + 0.6, 2.2, (r.z0 + r.z1) / 2 + 1.6);
 
 /** Uses the light stored in the lightmap or vertex colours instead of the live lamps; lamps only add highlights. */
 function bakedLight(m, room) {
-  const vertex = !m.lightMap;
+  const vertex = !m.lightMap, polished = !vertex && POLISHED.test(m.name);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, { uLamp: { value: new THREE.Vector3(...LAMP[room.id]) }, uAt: { value: middle(room) }, uLow: { value: new THREE.Vector3(room.x0, 0, room.z0) }, uHigh: { value: new THREE.Vector3(room.x1, WALL_H, room.z1) } });
+    Object.assign(s.uniforms, shared, polished && shine, { uLamp: { value: new THREE.Vector3(...LAMP[room.id]) }, uAt: { value: middle(room) }, uLow: { value: new THREE.Vector3(room.x0, 0, room.z0) }, uHigh: { value: new THREE.Vector3(room.x1, WALL_H, room.z1) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;\nuniform vec3 uBake, uLamp, uAt, uLow, uHigh;\nuniform float uTorch;\nuniform sampler2D uGrain;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;\nuniform vec3 uBake, uLamp, uAt, uLow, uHigh;\nuniform float uTorch;\nuniform sampler2D uGrain;' + (polished ? '\nuniform sampler2D uMirror;\nuniform mat4 uMirrorAt;\nuniform float uMirrorOn, uWax;' : ''))
       // Fine grain close to the eye, and smudges that break up the shine.
       .replace('#include <map_fragment>', `#include <map_fragment>
         #ifdef USE_MAP
@@ -74,7 +78,8 @@ function bakedLight(m, room) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         #ifdef USE_MAP
           roughnessFactor = clamp(roughnessFactor * (1.0 + (texture2D(uGrain, vMapUv * 1.3).g - 0.5) * 0.8 * smoothstep(0.75, 0.35, roughnessFactor)), 0.04, 1.0);
-        #endif`)
+        #endif
+        ${polished ? 'roughnessFactor *= 1.0 - 0.6 * uWax;' : ''}`)
       .replace('#include <color_fragment>', '')
       .replace('#include <lights_fragment_maps>', `
         vec3 stored = ${vertex ? 'vColor.rgb' : 'texture2D(lightMap, vLightMapUv).rgb'};
@@ -85,7 +90,7 @@ function bakedLight(m, room) {
         reflectedLight.directDiffuse *= uTorch;
         irradiance = baked * PI * relief;
         float open = min(1.0, dot(baked, vec3(0.4)) * 1.5);
-        reflectedLight.directSpecular *= max(open * 0.3, uTorch); // the reflection below already shows the lamps
+        reflectedLight.directSpecular = min(reflectedLight.directSpecular * max(open * 0.3, uTorch), vec3(1.4)); // the reflection below already shows the lamps; a torch on polish must not blind anyone
         #ifdef USE_ENVMAP
           // Follow the reflected ray to the wall it hits, so reflections sit where they should.
           vec3 ray = reflect(-geometryViewDir, geometryNormal);
@@ -93,14 +98,21 @@ function bakedLight(m, room) {
           vec3 from = clamp(vWorld, uLow + 0.01, uHigh - 0.01), reach = max((uHigh - from) / ray, (uLow - from) / ray);
           ray = from + ray * min(min(reach.x, reach.y), reach.z) - uAt;
           radiance = textureLod(envMap, envMapRotation * ray, roughnessToMip(material.roughness)).rgb * envMapIntensity * open;
+          ${polished ? `
+          // The room picture above is empty of people. The mirror shows who is really there; worn spots blur it.
+          vec3 bump = (vec4(normal, 0.0) * viewMatrix).xyz;
+          vec4 seen = uMirrorAt * vec4(vWorld + vec3(bump.x, 0.0, bump.z) * 0.12, 1.0);
+          radiance = mix(radiance, textureLod(uMirror, seen.xy / seen.w, material.roughness * 7.0).rgb, uMirrorOn * (1.0 - smoothstep(0.4, 0.75, material.roughness)));` : ''}
         #endif`);
   };
-  m.customProgramCacheKey = () => 'baked' + vertex;
+  m.customProgramCacheKey = () => 'baked' + vertex + polished;
   return m;
 }
 
 export function createWorld(scene, renderer, portraits) {
   shared.uGrain.value = grainTexture();
+  shine.uMirror.value = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  shine.uMirror.value.needsUpdate = true;
   const windowMat = new THREE.MeshBasicMaterial({ map: outside(true) }), dawnMat = new THREE.MeshBasicMaterial({ map: outside(false), transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const special = {
     window: windowMat,
@@ -160,12 +172,13 @@ export function createWorld(scene, renderer, portraits) {
   key.castShadow = true;
   key.shadow.mapSize.setScalar(renderer.userData.phone ? 1024 : 2048);
   Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 20 });
-  key.shadow.radius = 5;
+  key.shadow.radius = renderer.userData.phone ? 2 : 5; // wide blur shows its dots on the coarser phone shadow
   key.shadow.bias = -0.002;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 28).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.5, depthWrite: false }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 28).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: SHADOW, depthWrite: false }));
   floor.position.y = 0.022;
   floor.receiveShadow = true;
   const torch = new THREE.SpotLight(0xfff0d2, 0, 20, 0.46, 0.55, 1.1);
+  torch.userData.power = 0; // set by whoever is looking
   scene.add(fill, key, key.target, floor, torch, torch.target);
 
   // Photograph each room from its middle: those pictures become the reflections.
@@ -219,9 +232,9 @@ export function createWorld(scene, renderer, portraits) {
       for (const m of pictures) m.color.setScalar(0.8 * lit);
       fill.intensity = 0.35 * (1 - dark * 0.85);
       key.intensity = 0.7 * (1 - dark * 0.9);
-      floor.material.opacity = 0.5 * (1 - dark * 0.8);
+      floor.material.opacity = SHADOW * (1 - dark * 0.8);
       scene.environmentIntensity = 0.75 * (1 - dark * 0.93);
-      torch.intensity = dark * 190;
+      torch.intensity = dark * torch.userData.power;
       if (!at) return;
       key.position.set(at.x + 1.6, 12, at.z + 1.1);
       key.target.position.set(at.x, 0, at.z);

@@ -75,6 +75,20 @@ export function createEffects(scene, phone) {
   shafts.frustumCulled = false;
   scene.add(shafts);
 
+  // ---------- the beam of Gus's torch, so that rats can see where he looks ----------
+  const LONG = 9, cone = new THREE.CylinderGeometry(0.1, LONG * 0.36, LONG, 40, 1, true).translate(0, -LONG / 2, 0).rotateX(-Math.PI / 2);
+  const beam = new THREE.Mesh(cone, new THREE.ShaderMaterial({
+    uniforms: { uTime: uniforms.uTime, uStrong: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec3 vN, vV, vP; varying float vFar; void main() { vP = position; vFar = 1.0 - uv.y; vN = normalMatrix * normal; vec4 v = modelViewMatrix * vec4(position, 1.0); vV = v.xyz; gl_Position = projectionMatrix * v; }',
+    fragmentShader: `uniform float uTime, uStrong; varying vec3 vN, vV, vP; varying float vFar;
+      void main() {
+        float soft = pow(abs(dot(normalize(vN), normalize(vV))), 2.5), haze = 0.8 + 0.2 * sin(vP.z * 2.3 - uTime * 0.7 + sin(vP.x * 3.0 + uTime * 0.4));
+        gl_FragColor = vec4(vec3(1.0, 0.88, 0.66) * uStrong * soft * haze * pow(max(0.0, 1.0 - vFar), 1.4) * smoothstep(0.0, 0.06, vFar) * smoothstep(0.5, 4.0, length(vV)), 1.0);
+      }`,
+  }));
+  beam.frustumCulled = false;
+  scene.add(beam);
+
   // ---------- smoke ----------
   const puffs = Array.from({ length: phone ? 18 : 36 }, () => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeMap, transparent: true, depthWrite: false, opacity: 0 }));
@@ -85,6 +99,13 @@ export function createEffects(scene, phone) {
   let next = 0, light = 1;
 
   return {
+    unseen: [dust, beam], // too faint to be worth drawing in the floor mirror
+    /** strong: 0 = off. */
+    beam(from, to, strong) {
+      beam.position.copy(from);
+      beam.lookAt(to);
+      beam.material.uniforms.uStrong.value = strong;
+    },
     /** Tints are plain colours; the smoke gets darker when the lights go out. */
     puff(x, y, z, color, n = 6, size = 0.5, strong = 0.5) {
       for (let i = 0; i < n; i++) {

@@ -240,6 +240,7 @@ export class Game {
     if (item) {
       p.carry = item;
       p.slot = Math.atan2(p.x - item.x, p.z - item.z) - item.yaw; // the paws stay on this side of it
+      p.gap = dist(p, item);
       item.carriers.push(p);
       return this.event('grab', item);
     }
@@ -470,7 +471,7 @@ export class Game {
     for (const item of loose) {
       const n = item.carriers.length, cake = item.kind === 'cake', weight = Math.min(item.need, ratCount);
       const v0x = item.vx, v0z = item.vz;
-      let rush = false;
+      let rush = false, idle = true;
       if (n) {
         const pull = item.carriers.reduce((s, p) => s + (p.fx.mighty ? POWERS.mighty.pull : 1), 0);
         const zoom = item.carriers.some((p) => p.fx.zoom) ? POWERS.zoom.drag : 1;
@@ -482,18 +483,22 @@ export class Game {
           const len = Math.max(1, Math.hypot(p.dx, p.dz)), dx = p.dx / len, dz = p.dz / len, a = item.yaw + p.slot;
           fx += dx / n;
           fz += dz / n;
-          torque += (Math.cos(a) * dx - Math.sin(a) * dz) / n; // sideways part of the pull, seen from the middle
+          // Sideways part of the pull, seen from the middle. A rat that pushes from behind steers to stay behind.
+          const behind = Math.sin(a) * dx + Math.cos(a) * dz < -0.5 * Math.hypot(dx, dz);
+          torque += ((Math.cos(a) * dx - Math.sin(a) * dz) * (behind ? -1 : 1)) / n;
         }
         item.vx += (fx * top - item.vx) * grip;
         item.vz += (fz * top - item.vz) * grip;
         item.spin += (torque * BODY.turn - item.spin * BODY.turnDamp) * dt / Math.sqrt(item.need);
-      } else {
+        idle = Math.hypot(fx, fz) < 0.1;
+      }
+      if (idle) {
         const v = Math.hypot(item.vx, item.vz), k = v ? Math.max(0, v - (cake ? BODY.roll : BODY.slide) * dt) / v : 0;
         item.vx *= k;
         item.vz *= k;
         item.spin *= Math.exp(-dt * 6);
       }
-      const to = move(item.x, item.z, item.vx * dt, item.vz * dt, item.r * 0.75);
+      const to = move(item.x, item.z, item.vx * dt, item.vz * dt, item.r * 0.75, item.tall);
       // Whatever a wall took away comes back as a small bounce.
       const lostX = item.vx - (to.x - item.x) / dt, lostZ = item.vz - (to.z - item.z) / dt;
       if (Math.hypot(lostX, lostZ) > 0.15) {
@@ -506,7 +511,18 @@ export class Game {
       item.yaw += item.spin * dt;
       for (const other of loose) this.collide(item, other);
       for (const p of item.carriers) {
-        const a = item.yaw + p.slot, at = move(item.x, item.z, Math.sin(a) * (item.r + 0.3), Math.cos(a) * (item.r + 0.3), RAT.r * 0.5);
+        p.gap += Math.max(-BODY.reach * dt, Math.min(BODY.reach * dt, item.r + 0.3 - p.gap));
+        const a = item.yaw + p.slot, sx = Math.sin(a), sz = Math.cos(a), paws = () => move(item.x, item.z, sx * p.gap, sz * p.gap, RAT.r * 0.5);
+        let at = paws();
+        // A rat caught between the loot and a wall holds the loot off. Rats at its sides squeeze past instead, or doors would be too narrow.
+        const ox = at.x - item.x - sx * p.gap, oz = at.z - item.z - sz * p.gap, o = Math.hypot(ox, oz);
+        if (o > 0.01 && Math.abs(sx * item.vx + sz * item.vz) > 0.7 * Math.hypot(item.vx, item.vz)) {
+          Object.assign(item, move(item.x, item.z, ox, oz, item.r * 0.75, item.tall));
+          const into = Math.min(0, (item.vx * ox + item.vz * oz) / o);
+          item.vx -= (into * ox) / o;
+          item.vz -= (into * oz) / o;
+          at = paws();
+        }
         p.x = at.x;
         p.z = at.z;
         p.yaw = Math.atan2(item.x - at.x, item.z - at.z);
@@ -525,8 +541,8 @@ export class Game {
     const d = dist(a, b), gap = (a.r + b.r) * 0.8;
     if (a === b || d >= gap || d < 0.001) return;
     const nx = (b.x - a.x) / d, nz = (b.z - a.z) / d, share = a.need / (a.need + b.need), closing = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
-    Object.assign(b, move(b.x, b.z, nx * (gap - d) * share, nz * (gap - d) * share, b.r * 0.75));
-    Object.assign(a, move(a.x, a.z, -nx * (gap - d) * (1 - share), -nz * (gap - d) * (1 - share), a.r * 0.75));
+    Object.assign(b, move(b.x, b.z, nx * (gap - d) * share, nz * (gap - d) * share, b.r * 0.75, b.tall));
+    Object.assign(a, move(a.x, a.z, -nx * (gap - d) * (1 - share), -nz * (gap - d) * (1 - share), a.r * 0.75, a.tall));
     if (closing <= 0) return;
     b.vx += nx * closing * share * 1.2;
     b.vz += nz * closing * share * 1.2;

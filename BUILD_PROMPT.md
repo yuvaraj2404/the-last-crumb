@@ -20,14 +20,14 @@ With nobody left to help, one or two rats wriggle out by themselves after 6 seco
 Realistic. The Grand Marigold at night: scanned furniture and materials, bounced light baked in Blender, a real rat with fur, a real man with a broom. Everything is seen at rat height, so furniture towers over you. City lights behind the windows turn to sunrise as the clock runs down. Gus plays in first person.
 
 ## Physics
-Shared by everyone (server): loot has mass and friction, swings around the paws that hold it, bounces off walls and slides on when dropped. The cake is a tower on a spring: walking is safe, galloping shakes it at its own rhythm until it falls. The broom sends rats flying. Rats are quick on their feet, Gus is heavy.
+Shared by everyone (server): loot has mass and friction, swings around the paws that hold it, bounces off walls and slides on when dropped. Push it from behind or pull it along. The bust and the cake are too tall to go under tables. The cake is a tower on a spring: walking is safe, galloping shakes it at its own rhythm until it falls. The broom sends rats flying. Rats are quick on their feet, Gus is heavy.
 Only for show (each screen): apples, goblets, bottles and croissants that get knocked about.
 
 ## Controls
 | | Laptop | Phone |
 |---|---|---|
 | Move | WASD / arrows | left thumb stick |
-| Look | mouse (click to capture) | drag right side |
+| Look | move the mouse, no click or drag | drag right side |
 | Run (rats) | Shift | hold RUN |
 | Action: grab, drop, tunnel / swing | E, Space or click | big button |
 | Squeak | Q | small button |
@@ -49,3 +49,5 @@ Rules tests pass; several real browser clients can join one room, play a full ro
 - **Dropouts:** a player who loses connection keeps their place for 20 seconds; a bot covers for an absent Gus.
 - **Pause menu:** Esc or the menu button: look speed, resume, leave the room.
 - **Look:** AgX film colours, reflections that follow each room's walls, fine grain on surfaces up close, dust in the air, light through the windows, soft smoke. Phones load smaller pictures from `public/models/phone/`.
+- **Polished floors:** computers mirror the live room in the glossy floors; the mirror is the first thing dropped on a slow machine, and phones skip it. Fresh Wax makes every polished floor shinier.
+- **Impact:** the camera shakes when the broom lands, the cake falls or Gus steps close to a rat (off with the system's reduced motion setting). In a Blackout rats can see the beam of Gus's torch.

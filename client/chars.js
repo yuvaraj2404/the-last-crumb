@@ -120,6 +120,7 @@ export class Rat {
     const same = new THREE.Matrix4();
     for (let i = 0; i < SHELLS; i++) this.hair.setMatrixAt(i, same);
     this.hair.frustumCulled = false;
+    this.hair.layers.set(1); // the floor mirror shows rats without single hairs
     this.tilt.add(this.mesh, this.hair, this.head);
     this.group.add(this.tilt);
     this.phase = eid * 1.7;
@@ -149,7 +150,7 @@ export class Rat {
     const ease = Math.min(1, dt * 10), dazed = flags & F.DAZED;
     this.gait += (Math.min(1, speed / 1.1) - this.gait) * ease;
     this.fast += (Math.max(0, Math.min(1, (speed - 2.9) / 2)) - this.fast) * ease;
-    this.phase += dt * (speed * (6.4 - this.fast * 2.6));
+    this.phase += dt * (speed * (6.4 - this.fast * 2.6)) * (this.back ? -1 : 1); // back = walking backwards, pulling
     this.idle += dt;
     const u = this.mat.userData.u;
     u.uPhase.value = this.phase;

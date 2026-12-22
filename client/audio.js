@@ -48,7 +48,7 @@ export function createAudio() {
     grumble(o) {
       [130, 105, 118].forEach((f, i) => tone(o, { type: 'sawtooth', f0: f, f1: f * 0.8, t: i * 0.13, dur: 0.13, vol: 0.18 }));
     },
-    step: (o) => noise(o, { type: 'highpass', f0: 3000, dur: 0.03, vol: 0.12 }),
+    step: (o) => noise(o, { type: 'highpass', f0: 2500 + Math.random() * 1000, dur: 0.03, vol: 0.09 + Math.random() * 0.05 }),
     thud(o) {
       tone(o, { f0: 90, f1: 45, dur: 0.14, vol: 0.6 });
       noise(o, { f0: 300, dur: 0.07, vol: 0.3 });
@@ -121,6 +121,9 @@ export function createAudio() {
       const d = hiss.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       setInterval(schedule, 60);
+    },
+    get mode() {
+      return mode;
     },
     get muted() {
       return muted;

@@ -13,8 +13,9 @@ export const CAGE = { r: 1.0, rescueRange: 2.0, rescueTime: 3, soloEscape: 6, li
 // The cake tower is a mass on a spring. stiff and damp set its natural sway (about once a second);
 // galloping pushes it in that same rhythm, so rushing for more than a moment brings it down.
 export const SWAY = { stiff: 38, damp: 1.5, gallop: 5, limit: 0.42, splat: 3 };
-// How things slide. lag = seconds for loot to get going per rat it needs, slide = braking when let go (m/s2).
-export const BODY = { lag: 0.16, slide: 5, roll: 1.1, bounce: 0.25, turn: 7, turnDamp: 5 };
+// How things slide. lag = seconds for loot to get going per rat it needs, slide = braking when nobody pulls (m/s2),
+// reach = how fast a rat closes in on what it just grabbed (m/s).
+export const BODY = { lag: 0.16, slide: 5, roll: 1.1, bounce: 0.25, turn: 7, turnDamp: 5, reach: 3.5 };
 // Muscle: how fast each can speed up and stop (m/s2). Gus is heavy.
 export const MUSCLE = { rat: 24, gus: 10, wax: 0.16 };
 export const FLING = { time: 0.7, speed: 8 };
@@ -29,8 +30,8 @@ export const LOOT = {
   clock: { name: 'Mantel Clock', need: 2, r: 0.6 },
   gateau: { name: 'Strawberry Gateau', need: 2, r: 0.6 },
   vase: { name: 'Antique Vase', need: 2, r: 0.45 },
-  bust: { name: 'Marble Bust', need: 3, r: 0.55 },
-  cake: { name: 'Wedding Cake', need: 3, r: 0.95 },
+  bust: { name: 'Marble Bust', need: 3, r: 0.55, tall: true }, // tall = does not fit under tables
+  cake: { name: 'Wedding Cake', need: 3, r: 0.95, tall: true },
 };
 
 /** Things to steal before the cake: bigger families get a longer list. */

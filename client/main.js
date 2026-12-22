@@ -36,7 +36,15 @@ const input = createInput({ onAction: act, onSqueak: () => net?.send({ t: 'sq' }
 
 let net = null, code = null, myId = null, lobby = null, round = null, screen = 'home';
 let hat = HATS.includes(saved('hat')) ? saved('hat') : HATS[Math.floor(Math.random() * HATS.length)];
-const me = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, e: 0, stamina: 1, tired: false, power: null, zoom: 0, snap: true, fixed: 0 };
+const me = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, e: 0, stamina: 1, tired: false, power: null, zoom: 0, snap: true, fixed: 0, ox: 0, oz: 0, held: false };
+/** The server puts me somewhere else. (ox, oz) keeps the picture where it was, then lets it catch up; far moves (tunnel, cage) are instant. */
+function correct(x, z) {
+  me.ox += me.x - x;
+  me.oz += me.z - z;
+  if (Math.hypot(me.ox, me.oz) > 2) me.ox = me.oz = 0;
+  me.x = x;
+  me.z = z;
+}
 
 // ---------- menus ----------
 
@@ -47,7 +55,7 @@ function show(name) {
   document.body.classList.toggle('menu', name !== 'game');
   input.enabled = name === 'game';
   if (name !== 'game') input.release(), $('#pause').close();
-  else stayAwake();
+  else stayAwake(), input.capture().catch(() => {});
 }
 
 for (const h of HATS) {
@@ -125,7 +133,7 @@ $('#menu').onclick = () => {
   input.enabled = false; // the round goes on; only my hands are off the controls
   pause.showModal();
 };
-pause.onclose = () => (input.enabled = screen === 'game');
+pause.onclose = () => (input.enabled = screen === 'game') && input.capture().catch(() => {});
 $('#resume').onclick = () => pause.close();
 $('#quit').onclick = () => (pause.close(), $('#leave').click());
 input.sense = +(saved('sense') ?? 1) || 1;
@@ -230,7 +238,8 @@ function onMessage(m) {
   else if (m.t === 's') onSnap(m);
   else if (m.t === 'fix') {
     me.snap = Math.hypot(m.x - me.x, m.z - me.z) > 2;
-    Object.assign(me, { x: m.x, z: m.z, e: m.e, vx: 0, vz: 0, fixed: performance.now() });
+    correct(m.x, m.z);
+    Object.assign(me, { e: m.e, vx: 0, vz: 0, fixed: performance.now(), held: false });
   } else if (m.t === 'power') {
     me.power = m.kind;
     hud.power(m.kind);
@@ -265,7 +274,7 @@ function onRound(m) {
   round = m;
   Object.assign(me, { x: m.x, z: m.z, e: m.e, power: m.power, vx: 0, vz: 0 });
   if (!fresh) return; // somebody joined or left; only the friends list changed
-  Object.assign(me, { yaw: m.yaw, stamina: 1, tired: false, zoom: 0, snap: true });
+  Object.assign(me, { yaw: m.yaw, stamina: 1, tired: false, zoom: 0, snap: true, ox: 0, oz: 0, held: false });
   snaps = [];
   offset = null;
   lastSnap = 0;
@@ -295,11 +304,13 @@ function onSnap(m) {
   if (snaps.length > 30) snaps.shift();
 }
 
+const KICK = { whack: 0.9, splat: 0.9, slip: 0.7 }; // how hard an event shakes the camera
 const CONFETTI = [0xffd94a, 0xe23b57, 0x3fa9d8, 0x7cc24e, 0xffffff];
 function onEvent({ k, x, z, name, kind, gus, left }) {
   if (screen !== 'game') return;
   const rat = round.role === 'rat';
   audio.play(k === 'squeak' && gus ? 'grumble' : k, x, z);
+  if (KICK[k]) view.kick(KICK[k], x, z);
   if (k === 'swing') view.debris.sweep(x, z, round.role === 'gus' ? input.yaw : latest().g[2]);
   if (k === 'whack') view.burst(x, 0.5, z, [0xffd94a, 0xffffff], 12, 2.6), view.puff(x, 0.15, z, 0xc9b79c, 7, 0.8, 0.45);
   if (k === 'tunnel' || k === 'poof') view.burst(x, 0.3, z, [0xb8a690, 0x8f7c68], 8, 1.4, 0.014), view.puff(x, 0.2, z, k === 'poof' ? 0xf4efe6 : 0xb8a690, 12, 0.9, 0.7);
@@ -359,6 +370,8 @@ function sample() {
 function moveMe(dt, flags, stun, now) {
   const isGus = round.role === 'gus';
   me.zoom = Math.max(0, me.zoom - dt);
+  me.ox *= Math.exp(-dt * 10);
+  me.oz *= Math.exp(-dt * 10);
   const wants = input.run && !isGus && Math.hypot(input.mx, input.my) > 0.2;
   if (me.tired && me.stamina > 0.3) me.tired = false;
   const held = flags & (F.CAGED | F.HIDDEN | F.CARRY | F.FLUNG);
@@ -374,9 +387,15 @@ function moveMe(dt, flags, stun, now) {
     // The server moves me while I drag, hide or sit in the cage.
     const s = now.rats.find((r) => r.eid === round.eid);
     // Just after a teleport the delayed picture still shows the old place.
-    if (s && (dist(s, me) < 1.5 || performance.now() - me.fixed > 400)) Object.assign(me, { x: s.x, z: s.z, yaw: s.yaw });
+    if (s && (dist(s, me) < 1.5 || performance.now() - me.fixed > 400)) {
+      if (me.held) Object.assign(me, { x: s.x, z: s.z });
+      else correct(s.x, s.z); // the delayed picture is a step behind where I was
+      me.held = true;
+      me.yaw = mixAngle(me.yaw, s.yaw, 1 - Math.exp(-dt * 14));
+    }
     return;
   }
+  me.held = false;
   const top = isGus ? GUS.speed : me.running ? RAT.run * (me.zoom ? POWERS.zoom.speed : 1) : RAT.walk;
   const s = Math.sin(input.yaw), c = Math.cos(input.yaw);
   // A half-pushed thumb stick must not walk slower than ordinary rats do: Gus would notice.
@@ -413,25 +432,26 @@ function play(dt) {
   if ((sendIn -= dt) <= 0) (sendIn = Math.max(0, sendIn + 0.05)), sendMove();
 
   // characters
+  const body = { x: me.x + me.ox, z: me.z + me.oz };
   const step = (r) => audio.play('step', r.x, r.z);
   if (isGus) view.rats(dt, now.rats, step);
   else {
     const list = now.rats.map((r) => ({ ...r, hat: round.friends[r.eid]?.hat }));
     const mine = list.find((r) => r.eid === round.eid);
-    if (mine) Object.assign(mine, { x: me.x, z: me.z, yaw: me.yaw });
+    if (mine) Object.assign(mine, body, { yaw: me.yaw });
     view.rats(dt, list, step);
   }
   const g = isGus ? { x: me.x, z: me.z, yaw: input.yaw, stun, swing: s.g[4] } : now.gus;
-  if (view.moveGus(dt, g, !isGus)) audio.play('thud', g.x, g.z);
+  if (view.moveGus(dt, g, !isGus)) audio.play('thud', g.x, g.z), !isGus && view.kick(0.5, g.x, g.z); // a rat feels him coming
   view.items(dt, now.items, s.tl, s.sp, !isGus);
-  view.physics(dt, [...now.rats.filter((r) => !(r.flags & (F.HIDDEN | F.CAGED | F.FLUNG))).map((r) => ({ id: r.eid, x: r.eid === round.eid ? me.x : r.x, z: r.eid === round.eid ? me.z : r.z, r: 0.2 })), { id: 'gus', x: g.x, z: g.z, r: 0.42 }, ...now.items.map((it, i) => ({ id: 'i' + i, x: it.x, z: it.z, r: LOOT[round.loot[i]].r * 0.8, state: it.state })).filter((it) => it.state !== 2)]);
+  view.physics(dt, [...now.rats.filter((r) => !(r.flags & (F.HIDDEN | F.CAGED | F.FLUNG))).map((r) => ({ id: r.eid, ...(r.eid === round.eid ? body : { x: r.x, z: r.z }), r: 0.2 })), { id: 'gus', x: g.x, z: g.z, r: 0.42 }, ...now.items.map((it, i) => ({ id: 'i' + i, x: it.x, z: it.z, r: LOOT[round.loot[i]].r * 0.8, state: it.state })).filter((it) => it.state !== 2)]);
   view.ground(s.c, s.b);
 
   // camera and light
   if (isGus) view.gusEyes(dt, me, input.yaw, input.pitch, stun > 0, s.g[4]);
-  else view.followRat(dt, me, input.yaw, input.pitch, me.snap, flags & F.CARRY ? 1.1 : 0);
+  else view.followRat(dt, body, input.yaw, input.pitch, me.snap, flags & F.CARRY ? 1.1 : 0);
   me.snap = false;
-  view.torch(g.x, 2.8, g.z, g.yaw, isGus ? input.pitch : -0.28);
+  view.torch(g.x, 2.8, g.z, g.yaw, isGus ? input.pitch : -0.28, !isGus);
   view.world.update(dt, 1 - s.left / round.night, round.twist !== 'blackout' ? 0 : isGus ? 1 : 0.86, me); // rats see better in the dark
   audio.listener(me.x, me.z, input.yaw);
 
@@ -452,7 +472,7 @@ function play(dt) {
   $('#caged h3').textContent = caged ? 'Caged!' : 'Hold on';
   hud.wobble(s.w > 0.02, s.w);
   hud.markers(isGus || caged ? [] : signs(now), view.camera, input.touch ? 0.3 : -0.62);
-  audio.music(s.ph === 'cake' ? 'cake' : near < 6.5 && !caged ? 'chase' : 'sneak');
+  audio.music(s.ph === 'cake' ? 'cake' : near < (audio.mode === 'chase' ? 9 : 6.5) && !caged ? 'chase' : 'sneak');
 }
 
 function signs(now) {

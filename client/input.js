@@ -1,6 +1,8 @@
 const LOOK_MOUSE = 0.0024, LOOK_TOUCH = 0.006, STICK = 50;
 // How quickly the view catches up with the hand, per second. Thumbs report in coarse steps, so they get more easing.
 const EASE_MOUSE = 45, EASE_TOUCH = 17;
+// A mouse that is not captured stops at the screen's edge, so the outer part of the screen keeps turning (radians per second).
+const EDGE = 0.08, EDGE_TURN = 2.4;
 
 /** Keyboard + mouse and touch, both feeding the same { mx, my, run, yaw, pitch }. */
 export function createInput({ onAction, onSqueak, onPower }) {
@@ -8,7 +10,8 @@ export function createInput({ onAction, onSqueak, onPower }) {
   const canvas = $('#game'), base = $('#stick'), knob = $('#stick i');
   const keys = new Set();
   const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
-  let runHeld = false, dragging = false;
+  let runHeld = false, edge = 0; // edge: -1 = pointer at the far left .. 1 = far right
+  const captured = () => document.pointerLockElement === canvas;
 
   const aim = { yaw: 0, pitch: -0.2 }, view = { yaw: 0, pitch: -0.2 }; // where the hand points, and where the camera is
   const input = {
@@ -18,6 +21,7 @@ export function createInput({ onAction, onSqueak, onPower }) {
     get pitch() { return view.pitch; },
     set pitch(v) { aim.pitch = view.pitch = v; },
     poll(dt) {
+      if (input.enabled && !captured()) aim.yaw -= edge * EDGE_TURN * input.sense * dt;
       const k = 1 - Math.exp(-dt * (input.touch ? EASE_TOUCH : EASE_MOUSE));
       view.yaw += (aim.yaw - view.yaw) * k;
       view.pitch += (aim.pitch - view.pitch) * k;
@@ -30,6 +34,10 @@ export function createInput({ onAction, onSqueak, onPower }) {
       input.run = input.enabled && (runHeld || !!on('ShiftLeft', 'ShiftRight'));
     },
     release: () => document.pointerLockElement && document.exitPointerLock(),
+    /** Hides the pointer so that the mouse only looks around. Fails where the browser wants a click first or never allows it. */
+    async capture() {
+      if (!input.touch && !captured()) await canvas.requestPointerLock();
+    },
   };
 
   const turn = (dx, dy, k) => {
@@ -54,23 +62,23 @@ export function createInput({ onAction, onSqueak, onPower }) {
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => {
     keys.clear();
-    runHeld = dragging = false;
+    runHeld = false;
+    edge = 0;
   });
 
   canvas.addEventListener('mousedown', (e) => {
     if (input.touch || !input.enabled) return;
     if (e.button === 2) return onPower();
     if (e.button) return;
-    if (document.pointerLockElement === canvas) return onAction();
-    dragging = true; // also lets you look around where pointer lock is not allowed
-    try {
-      canvas.requestPointerLock?.()?.catch?.(() => {});
-    } catch {}
+    if (captured()) return onAction();
+    input.capture().catch(onAction); // no capture here: then a click is just a click
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  addEventListener('mouseup', () => (dragging = false));
+  document.documentElement.addEventListener('mouseleave', () => (edge = 0));
   addEventListener('mousemove', (e) => {
-    if (input.touch || !input.enabled || !(dragging || document.pointerLockElement === canvas)) return;
+    const side = e.clientX / innerWidth, push = Math.max(0, EDGE - Math.min(side, 1 - side)) / EDGE;
+    edge = captured() || e.target !== canvas ? 0 : side < 0.5 ? -push : push;
+    if (input.touch || !input.enabled) return;
     // Some browsers report one huge jump when the pointer locks.
     if (Math.abs(e.movementX) < 200 && Math.abs(e.movementY) < 200) turn(e.movementX, e.movementY, LOOK_MOUSE);
   });
