@@ -1,0 +1,40 @@
+{
+  "name": "last-crumb-app",
+  "productName": "The Last Crumb",
+  "version": "1.0.0",
+  "description": "A rat heist for friends.",
+  "author": "The Last Crumb",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --mac dmg --arm64 --x64 && electron-builder --win nsis --x64"
+  },
+  "build": {
+    "appId": "game.lastcrumb.app",
+    "files": [
+      "main.js",
+      "offline.html",
+      "game-url.json"
+    ],
+    "artifactName": "The-Last-Crumb-${os}-${arch}.${ext}",
+    "electronLanguages": [
+      "en",
+      "en-US"
+    ],
+    "mac": {
+      "category": "public.app-category.games",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "win": {
+      "signAndEditExecutable": true
+    },
+    "publish": null
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

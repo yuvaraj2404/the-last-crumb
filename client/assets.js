@@ -1,0 +1,49 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+export const A = {}; // gus, rat, items, hotel, light
+
+export async function loadAssets(onProgress) {
+  const files = { rat: 'rat.glb', items: 'items.glb', gus: 'gus.glb', hotel: 'hotel.glb', light: 'light.webp' };
+  const got = {}, size = {};
+  const report = () => {
+    const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+    if (Object.keys(size).length === 5) onProgress(Math.min(1, sum(got) / sum(size)));
+  };
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  await Promise.all(Object.entries(files).map(async ([key, file]) => {
+    const r = await fetch('/models/' + file);
+    if (!r.ok) throw new Error(`${file}: ${r.status}`);
+    size[key] = +r.headers.get('content-length') || 3e6;
+    got[key] = 0;
+    const parts = [];
+    for (const reader = r.body.getReader(); ; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      got[key] += value.length;
+      report();
+    }
+    const blob = new Blob(parts);
+    if (key === 'light') {
+      const t = new THREE.Texture(await createImageBitmap(blob));
+      t.flipY = false;
+      t.channel = 1;
+      t.needsUpdate = true;
+      A.light = t;
+    } else A[key] = await loader.parseAsync(await blob.arrayBuffer(), '');
+  }));
+}
+
+/** A mesh from a loaded file with its position and size baked in, as plain floats that shaders can work with. */
+export function solid(mesh) {
+  mesh.updateWorldMatrix(true, false);
+  const g = mesh.geometry.clone();
+  for (const [name, a] of Object.entries(g.attributes)) {
+    const out = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
+    g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
+  return g.applyMatrix4(mesh.matrixWorld);
+}

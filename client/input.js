@@ -1,0 +1,115 @@
+const LOOK_MOUSE = 0.0024, LOOK_TOUCH = 0.006, STICK = 50;
+
+/** Keyboard + mouse and touch, both feeding the same { mx, my, run, yaw, pitch }. */
+export function createInput({ onAction, onSqueak, onPower }) {
+  const $ = (s) => document.querySelector(s);
+  const canvas = $('#game'), base = $('#stick'), knob = $('#stick i');
+  const keys = new Set();
+  const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
+  let runHeld = false, dragging = false;
+
+  const input = {
+    mx: 0, my: 0, run: false, yaw: 0, pitch: -0.2, touch: false, enabled: false,
+    poll() {
+      const on = (...codes) => (input.enabled && codes.some((c) => keys.has(c)) ? 1 : 0);
+      let x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft') + (input.enabled ? stick.x : 0);
+      let y = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown') - (input.enabled ? stick.y : 0);
+      const len = Math.max(1, Math.hypot(x, y));
+      input.mx = x / len;
+      input.my = y / len;
+      input.run = input.enabled && (runHeld || !!on('ShiftLeft', 'ShiftRight'));
+    },
+    release: () => document.pointerLockElement && document.exitPointerLock(),
+  };
+
+  const turn = (dx, dy, k) => {
+    input.yaw -= dx * k;
+    input.pitch = Math.max(-1.2, Math.min(1, input.pitch - dy * k));
+  };
+  const setTouch = () => {
+    input.touch = true;
+    document.body.classList.add('touch');
+  };
+  if (matchMedia('(pointer: coarse)').matches) setTouch();
+
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey) return;
+    if (input.enabled && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault();
+    keys.add(e.code);
+    if (!input.enabled || e.repeat) return;
+    if (e.code === 'KeyE' || e.code === 'Space') onAction();
+    if (e.code === 'KeyQ') onSqueak();
+    if (e.code === 'KeyF') onPower();
+  });
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('blur', () => {
+    keys.clear();
+    runHeld = dragging = false;
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (input.touch || !input.enabled) return;
+    if (e.button === 2) return onPower();
+    if (e.button) return;
+    if (document.pointerLockElement === canvas) return onAction();
+    dragging = true; // also lets you look around where pointer lock is not allowed
+    try {
+      canvas.requestPointerLock?.()?.catch?.(() => {});
+    } catch {}
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('mouseup', () => (dragging = false));
+  addEventListener('mousemove', (e) => {
+    if (input.touch || !input.enabled || !(dragging || document.pointerLockElement === canvas)) return;
+    // Some browsers report one huge jump when the pointer locks.
+    if (Math.abs(e.movementX) < 200 && Math.abs(e.movementY) < 200) turn(e.movementX, e.movementY, LOOK_MOUSE);
+  });
+
+  const onTouch = (type, fn) =>
+    canvas.addEventListener(type, (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) fn(t);
+    }, { passive: false });
+  onTouch('touchstart', (t) => {
+    setTouch();
+    if (t.clientX < innerWidth * 0.45 && stick.id === null) {
+      Object.assign(stick, { id: t.identifier, x0: t.clientX, y0: t.clientY });
+      base.style.cssText = `display:block;left:${t.clientX - 65}px;top:${t.clientY - 65}px`;
+    } else if (look.id === null) Object.assign(look, { id: t.identifier, x: t.clientX, y: t.clientY });
+  });
+  onTouch('touchmove', (t) => {
+    if (t.identifier === stick.id) {
+      const dx = t.clientX - stick.x0, dy = t.clientY - stick.y0, k = Math.min(1, STICK / (Math.hypot(dx, dy) || 1));
+      knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+      const far = Math.hypot(dx, dy) * k > STICK * 0.15;
+      stick.x = far ? (dx * k) / STICK : 0;
+      stick.y = far ? (dy * k) / STICK : 0;
+    } else if (t.identifier === look.id) {
+      turn(t.clientX - look.x, t.clientY - look.y, LOOK_TOUCH);
+      Object.assign(look, { x: t.clientX, y: t.clientY });
+    }
+  });
+  const lift = (t) => {
+    if (t.identifier === look.id) look.id = null;
+    if (t.identifier !== stick.id) return;
+    Object.assign(stick, { id: null, x: 0, y: 0 });
+    base.style.display = 'none';
+    knob.style.transform = '';
+  };
+  onTouch('touchend', lift);
+  onTouch('touchcancel', lift);
+
+  const press = (sel, down, up) => {
+    const el = $(sel);
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (input.enabled) down();
+    });
+    if (up) for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, up);
+  };
+  press('#act', () => onAction());
+  press('#squeak', () => onSqueak());
+  press('#power', () => onPower());
+  press('#run', () => (runHeld = true), () => (runHeld = false));
+  return input;
+}

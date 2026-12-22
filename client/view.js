@@ -1,0 +1,303 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { LOOT, POWERS, PROPS, BOUNDS, CAKE_START, F } from '../shared/config.js';
+import { WALL_BOXES, blocked } from '../shared/collide.js';
+import { createWorld } from './world.js';
+import { Rat, Gus, buildCage, buildHandBroom, fur } from './chars.js';
+import { buildLoot, buildCrumb } from './loot.js';
+import { Kit, cyl, ball } from './kit.js';
+import { createDebris } from './debris.js';
+
+const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export function createView(canvas, phone, play, portraits) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: phone, powerPreference: 'high-performance' });
+  renderer.userData = { phone };
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.45;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.06, 80);
+  scene.background = new THREE.Color(0x2c2017);
+  const world = createWorld(scene, renderer, portraits);
+  world.reflections();
+  const debris = createDebris(scene, play);
+
+  // ---------- picture quality ----------
+  let ratio = Math.min(devicePixelRatio, 1.5), composer = null;
+  if (!phone) {
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.14, 0.5, 1.6));
+    composer.addPass(new OutputPass());
+  }
+  function resize() {
+    const w = innerWidth, h = innerHeight;
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(w, h, false);
+    composer?.setPixelRatio(ratio);
+    composer?.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  addEventListener('resize', resize);
+  resize();
+  if (phone) fur.amount = 0.6;
+  let slow = 0, frames = 0, spent = 0;
+  /** Thins the fur, lowers the resolution, then drops the glow, on machines that cannot keep up. */
+  function adapt(dt) {
+    if (document.hidden || dt > 0.2) return;
+    spent += dt;
+    if (++frames < 60) return;
+    slow = spent / frames > 1 / 42 ? slow + 1 : 0;
+    frames = spent = 0;
+    if (slow < 2) return;
+    slow = 0;
+    if (fur.amount > 0.3) fur.amount *= 0.6;
+    else if (ratio > 0.8) ratio = Math.max(0.75, ratio * 0.8);
+    else if (composer) (composer.dispose(), (composer = null));
+    else return;
+    resize();
+  }
+
+  // ---------- things that move ----------
+  const rats = new Map(), gus = new Gus(), cage = buildCage(), items = [], crumbs = [], puddles = [];
+  const hand = new THREE.Group();
+  hand.add(buildHandBroom());
+  hand.position.set(0.5, -0.45, -1);
+  hand.rotation.set(-0.35, 0.2, 0.22);
+  hand.scale.setScalar(0.72);
+  hand.visible = false;
+  camera.add(hand);
+  scene.add(camera, gus.group, cage);
+  gus.group.visible = cage.visible = false;
+
+  const ringGeo = new THREE.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd272, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
+
+  // Confetti, dust, stars and cream all come from this one pool.
+  const COUNT = 160, bits = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.7 }), COUNT);
+  const bit = Array.from({ length: COUNT }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), size: 0 }));
+  bits.frustumCulled = false;
+  for (let i = 0; i < COUNT; i++) bits.setColorAt(i, new THREE.Color(1, 1, 1));
+  scene.add(bits);
+  let nextBit = 0;
+  const mat4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), vec = new THREE.Vector3(), col = new THREE.Color();
+  function burst(x, y, z, colors, n = 14, speed = 2.4, size = 0.028) {
+    for (let i = 0; i < n; i++) {
+      const b = bit[nextBit], a = Math.random() * 6.28;
+      b.p.set(x, y, z);
+      b.v.set(Math.cos(a) * speed * Math.random(), speed * (0.5 + Math.random()), Math.sin(a) * speed * Math.random());
+      b.life = 0.6 + Math.random() * 0.6;
+      b.size = size * (0.6 + Math.random() * 0.8);
+      bits.setColorAt(nextBit, col.set(colors[i % colors.length]));
+      nextBit = (nextBit + 1) % COUNT;
+    }
+    bits.instanceColor.needsUpdate = true;
+  }
+  function stepBits(dt) {
+    bit.forEach((b, i) => {
+      b.life -= dt;
+      b.v.y -= 7 * dt;
+      b.p.addScaledVector(b.v, dt);
+      if (b.p.y < 0.03) (b.p.y = 0.03), b.v.multiplyScalar(0.4);
+      const s = b.life > 0 ? b.size * Math.min(1, b.life * 4) : 0;
+      quat.setFromAxisAngle(vec.set(0.6, 0.8, 0), b.life * 9);
+      bits.setMatrixAt(i, mat4.compose(b.p, quat, vec.set(s, s, s)));
+    });
+    bits.instanceMatrix.needsUpdate = true;
+  }
+
+  const pooled = (list, make) => (n) => {
+    while (list.length < n) (list.push(make()), scene.add(list.at(-1)));
+    list.forEach((o, i) => (o.visible = i < n));
+    return list;
+  };
+  const crumbKit = buildCrumb(), showCrumbs = pooled(crumbs, () => crumbKit.clone());
+  const puddle = new Kit().put('gloss', cyl(1, 1.04, 0.025, 26), 0xffdf5e, 0, 0.012, 0, { s: [POWERS.butter.r, 1, POWERS.butter.r * 0.8] })
+    .put('gloss', ball(0.16, 12), 0xffef9e, 0.2, 0.03, 0.1, { s: [1, 0.3, 1] }).build({ cast: false });
+  const showPuddles = pooled(puddles, () => puddle.clone());
+
+  let clock = 0;
+  const cam = { dist: 2.2, x: 0, z: 0, maxY: 4, up: 0.4, eye: 3.1, roll: 0 };
+
+  return {
+    renderer, camera, gus, burst, world, debris,
+
+    round(info) {
+      for (const i of items) scene.remove(i.group);
+      items.length = 0;
+      for (const kind of info?.loot ?? ['cake']) {
+        const group = new THREE.Group(), model = buildLoot(kind), ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.y = 0.03;
+        ring.scale.setScalar(LOOT[kind].r + 0.3);
+        group.add(model, ring);
+        scene.add(group);
+        ring.visible = false;
+        if (!info) group.position.set(CAKE_START.x, 0, CAKE_START.z);
+        items.push({ group, model, ring, r: LOOT[kind].r, sway: 0, tip: 0 });
+      }
+      for (const [id, r] of rats) scene.remove(r.group), r.dispose(), rats.delete(id);
+      cage.visible = gus.group.visible = !!info;
+      if (info) cage.position.set(info.cage.x, 0, info.cage.z);
+      hand.visible = info?.role === 'gus';
+      showCrumbs(0);
+      showPuddles(0);
+      debris.reset();
+    },
+
+    /** list = [{ eid, x, z, yaw, flags, hat }]. onStep(rat) fires when a running rat's claws hit the floor. */
+    rats(dt, list, onStep) {
+      const seen = new Set(), away = (r) => Math.hypot(r.x - camera.position.x, camera.position.y, r.z - camera.position.z);
+      const close = new Set([...list].sort((a, b) => away(a) - away(b)).slice(0, phone ? 3 : 7).filter((r) => away(r) < (phone ? 3.4 : 6)).map((r) => r.eid));
+      for (const r of list) {
+        seen.add(r.eid);
+        let m = rats.get(r.eid);
+        if (!m) {
+          m = new Rat(r.eid);
+          Object.assign(m, { x: r.x, z: r.z, speed: 0, step: 0 });
+          scene.add(m.group);
+          rats.set(r.eid, m);
+        }
+        if (m.hatKind !== r.hat) m.wear((m.hatKind = r.hat));
+        const v = Math.hypot(r.x - m.x, r.z - m.z) / Math.max(dt, 0.001);
+        m.speed += (Math.min(v, 9) - m.speed) * damp(14, dt);
+        (m.x = r.x), (m.z = r.z);
+        m.group.position.set(r.x, 0, r.z);
+        m.group.rotation.y = r.yaw;
+        m.update(dt, m.speed, r.flags, away(r), phone, close.has(r.eid));
+        if (m.speed > 3.6 && !(r.flags & F.HIDDEN) && (m.step -= dt) <= 0) (m.step = 0.11), onStep?.(r);
+      }
+      for (const [id, m] of rats) if (!seen.has(id)) scene.remove(m.group), m.dispose(), rats.delete(id);
+    },
+
+    moveGus(dt, g, visible) {
+      const v = Math.hypot(g.x - gus.x0, g.z - gus.z0) / Math.max(dt, 0.001);
+      gus.speed = (gus.speed ?? 0) + (Math.min(v || 0, 6) - (gus.speed ?? 0)) * damp(12, dt);
+      (gus.x0 = g.x), (gus.z0 = g.z);
+      gus.group.visible = visible;
+      const y = gus.group.position.y;
+      gus.group.position.set(g.x, y, g.z);
+      gus.group.rotation.order = 'YXZ';
+      gus.group.rotation.y = g.yaw;
+      return gus.update(dt, gus.speed, g.stun > 0, g.swing);
+    },
+
+    /** Lets the characters nearest to the camera knock loose things about. */
+    physics(dt, movers) {
+      const far = (m) => (m.x - camera.position.x) ** 2 + (m.z - camera.position.z) ** 2;
+      debris.step(dt, movers.sort((a, b) => far(a) - far(b)));
+    },
+
+    items(dt, list, lean, toppled, glow) {
+      clock += dt;
+      ringMat.opacity = 0.45 + Math.sin(clock * 4) * 0.3;
+      list.forEach((s, i) => {
+        const it = items[i];
+        if (!it) return;
+        it.group.visible = s.state !== 2;
+        it.group.position.set(s.x, 0, s.z);
+        it.model.rotation.y = s.yaw;
+        it.ring.visible = glow && s.state === 1 && !s.carriers;
+        const tiers = it.model.userData.tiers;
+        if (tiers) {
+          // Lean of the tower in world directions, turned into the trolley's own.
+          if (toppled) it.tip = Math.min(1, it.tip + dt * (0.6 + it.tip * 7)); // falls faster and faster
+          else {
+            it.tip = Math.max(0, it.tip - dt * 3);
+            if (!it.tip) it.lean = lean;
+          }
+          if (toppled && Math.hypot(...(it.lean ?? [0, 0])) < 0.05) it.lean = [0.1, 0]; // it has to fall somewhere
+          const [lx, lz] = it.lean ?? [0, 0], n = Math.hypot(lx, lz), a = toppled || it.tip ? (n * (1 - it.tip) + 1.42 * it.tip) / (n || 1) : 1;
+          const c = Math.cos(s.yaw), q = Math.sin(s.yaw), x = (lx * c - lz * q) * a, z = (lx * q + lz * c) * a;
+          tiers.rotation.set(z, 0, -x);
+        } else it.model.position.y = s.carriers ? 0.06 + Math.abs(Math.sin(clock * 12)) * 0.03 : 0;
+      });
+    },
+
+    ground(list, butter) {
+      showCrumbs(list.length).forEach((o, i) => {
+        if (!o.visible) return;
+        o.position.set(list[i][0], 0.34 + Math.sin(clock * 3 + i) * 0.07, list[i][1]);
+        o.rotation.y = clock * 1.6 + i;
+      });
+      showPuddles(butter.length).forEach((o, i) => o.visible && o.position.set(butter[i][0], 0, butter[i][1]));
+    },
+
+    /** Behind and above the rat; pulled in smoothly by walls and furniture so it never clips. */
+    followRat(dt, p, yaw, pitch, snap, bulk) {
+      const k = snap ? 1 : damp(16, dt);
+      cam.x += (p.x - cam.x) * k;
+      cam.z += (p.z - cam.z) * k;
+      const inside = (s) => (s.r ? Math.hypot(p.x - s.x, p.z - s.z) < s.r + 0.25 : Math.abs(p.x - s.x) < s.w / 2 + 0.25 && Math.abs(p.z - s.z) < s.d / 2 + 0.25);
+      const under = PROPS.some((s) => s.low && inside(s));
+      const tilt = Math.max(-1, Math.min(0.3, pitch)), want = under ? 1.4 : 2.2 + bulk; // step back to see past what you are dragging
+      const bx = -Math.sin(yaw) * Math.cos(tilt) * want, bz = -Math.cos(yaw) * Math.cos(tilt) * want;
+      let t = blocked(cam.x, cam.z, cam.x + bx, cam.z + bz, [...WALL_BOXES, ...PROPS.filter((s) => !inside(s))], 0.2);
+      for (const [o, d, lo, hi] of [[cam.x, bx, BOUNDS.x0, BOUNDS.x1], [cam.z, bz, BOUNDS.z0, BOUNDS.z1]]) {
+        if (d > 0.001) t = Math.min(t, (hi - 0.2 - o) / d);
+        if (d < -0.001) t = Math.min(t, (lo + 0.2 - o) / d);
+      }
+      const far = want * Math.max(0.16, t);
+      cam.dist += (far - cam.dist) * (snap ? 1 : damp(far < cam.dist ? 18 : 4, dt));
+      cam.maxY += ((under ? 0.8 : 4) - cam.maxY) * (snap ? 1 : damp(under ? 14 : 3, dt));
+      cam.up += (0.4 + bulk * 0.55 - cam.up) * damp(5, dt);
+      const lift = cam.up + Math.max(0, 1 - cam.dist / 2.2) * 0.2;
+      camera.position.set(
+        cam.x - Math.sin(yaw) * Math.cos(tilt) * cam.dist,
+        Math.max(0.16, Math.min(cam.maxY, lift - Math.sin(tilt) * cam.dist)),
+        cam.z - Math.cos(yaw) * Math.cos(tilt) * cam.dist,
+      );
+      camera.lookAt(cam.x, lift, cam.z);
+      this.lens(64);
+    },
+
+    gusEyes(dt, p, yaw, pitch, stunned, swinging) {
+      const down = stunned && !calm ? 1 : 0;
+      cam.eye += ((down ? 0.6 : 3.1) - cam.eye) * damp(down ? 9 : 5, dt);
+      cam.roll += (down * 0.5 - cam.roll) * damp(7, dt);
+      camera.position.set(p.x, cam.eye, p.z);
+      camera.rotation.set(pitch, yaw + Math.PI, cam.roll, 'YXZ');
+      this.swingT = swinging ? 1 : Math.max(0, (this.swingT ?? 0) - dt * 3.6);
+      const s = Math.sin(this.swingT * Math.PI * 0.5);
+      hand.rotation.set(-0.35 - s * 1.15, 0.2, 0.22 + s * 0.25);
+      const tall = camera.aspect < 1;
+      hand.visible = !stunned;
+      hand.position.set((tall ? 0.5 : 0.62) - s * 0.45, (tall ? -0.85 : -0.6) - s * 0.02, -1 - s * 0.15);
+      this.lens(74);
+    },
+
+    /** Slow orbit around the cake behind the menus. */
+    tour(dt) {
+      clock += dt;
+      const a = 0.6 + clock * 0.045, wide = innerWidth > 900 ? 1.25 : 0;
+      camera.position.set(2 + Math.sin(a) * 4.3, 1.15, -5 + Math.cos(a) * 4.3);
+      camera.lookAt(2 - Math.cos(a) * wide, 1.4, -5 + Math.sin(a) * wide);
+      hand.visible = false;
+      this.lens(60);
+    },
+
+    /** Keeps a sensible width of view on tall phone screens. */
+    lens(fov) {
+      const f = camera.aspect < 1 ? Math.min(88, (Math.atan(Math.tan((fov * Math.PI) / 360) * Math.min(1.7, 0.86 / camera.aspect)) * 360) / Math.PI) : fov;
+      if (Math.abs(camera.fov - f) > 0.01) (camera.fov = f), camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      world.cull(camera.position);
+    },
+
+    torch(x, y, z, yaw, pitch) {
+      world.torch.position.set(x, y, z);
+      world.torch.target.position.set(x + Math.sin(yaw) * 5, y + Math.tan(pitch) * 5, z + Math.cos(yaw) * 5);
+    },
+
+    render(dt) {
+      stepBits(dt);
+      composer ? composer.render(dt) : renderer.render(scene, camera);
+      adapt(dt);
+    },
+  };
+}

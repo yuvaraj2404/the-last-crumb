@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-12-22T16:31:03.778Z",
+        "reason": "Agent review: the only blurred shadows are near-black (10 12 30 / 18 22 49) behind HUD text, for legibility over the 3D view; no coloured glow"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-12-22T16:31:03.798Z",
+        "reason": "Agent review: power-up slot icon; src is set in client/hud.js when a power-up is held and CSS hides the img while it has no src"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "app/offline.html"
+        ],
+        "createdAt": "2026-12-22T16:44:03.934Z",
+        "reason": "Agent review: measured WCAG contrast of both text colours on the #121631 page background is above 4.5:1; the detector did not resolve the body background"
+      }
+    ]
+  }
+}

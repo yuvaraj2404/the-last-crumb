@@ -1,0 +1,7 @@
+node_modules
+.wrangler
+public/game.js
+.claude/settings.local.json
+raw
+app/node_modules
+app/dist
