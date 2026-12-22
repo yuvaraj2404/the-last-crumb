@@ -23,8 +23,13 @@ export async function loadAssets(onProgress, phone) {
   };
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   await Promise.all(Object.entries(files).map(async ([key, file]) => {
-    const r = await fetch(`/models/${phone && file !== 'light.webp' ? 'phone/' : ''}${file}`);
-    if (!r.ok) throw new Error(`${file}: ${r.status}`);
+    const url = `/models/${phone && file !== 'light.webp' ? 'phone/' : ''}${file}`;
+    let r;
+    for (let tries = 0; !r?.ok; tries++) { // weak signal, or an update still reaching this part of the world
+      if (tries) await new Promise((go) => setTimeout(go, tries * 1500));
+      r = await fetch(url, { cache: tries ? 'reload' : 'default' }).catch((e) => { if (tries > 2) throw e; });
+      if (!r?.ok && tries > 2) throw new Error(`${file}: ${r?.status}`);
+    }
     size[key] = +r.headers.get('content-length') || 3e6;
     got[key] = 0;
     const parts = [];
