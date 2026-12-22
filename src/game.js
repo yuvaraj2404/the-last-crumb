@@ -1,12 +1,16 @@
 import {
-  ROUND_TIME, MAX_PLAYERS, NPC_COUNT, RAT, GUS, DRAG, CAGE, SWAY, BODY, FLING, LOOT, HOMES, GRACE, CAKE_START, GUS_START,
-  lootCount, CAGE_SPOTS, TUNNELS, TUNNEL_RANGE, LOOT_SPOTS, RAT_SPAWNS, BOT, nightFor, POWERS, CRUMBS, WHISTLE, LOCKPICK, TWISTS, F, PUBLIC_FLAGS,
+  ROUND_TIME, MAX_PLAYERS, NPC_COUNT, RAT, GUS, DRAG, CAGE, SWAY, BODY, FLING, LOOT, GRACE, TUNNEL_RANGE, BOT, nightFor, POWERS, CRUMBS, WHISTLE, LOCKPICK, TWISTS, GAMES, HATS, F, PUBLIC_FLAGS,
 } from '../shared/config.js';
-import { move, blocked } from '../shared/collide.js';
+import { arena } from '../shared/collide.js';
+import { MAPS } from '../shared/maps.js';
+import { RULES } from './modes.js';
+import { steerRat } from './ratbot.js';
 import { rand, pick, dist, angleDiff, randomSpot, makeNpc, scare, stepNpc, makeGus, stepBotGus, fly } from './bots.js';
 
 const INTRO = 8; // Gus is frozen this long so rats can read their role and spread out
 const TUNNEL_TIME = 0.7;
+const LOAD_WAIT = 25; // the round starts without those who still fetch the map after this
+const COUSINS = ['Cousin Nibs', 'Cousin Truffle', 'Cousin Pesto'];
 const round2 = (n) => Math.round(n * 100) / 100;
 const shuffle = (list) => list.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
 const num = (v, max) => (Number.isFinite(v) ? Math.max(-max, Math.min(max, v)) : 0);
@@ -24,7 +28,10 @@ export class Game {
     this.send = send;
     this.players = new Map();
     this.phase = 'lobby';
-    this.options = { bot: false, level: 'normal' };
+    this.bots = new Map(); // rats without a person
+    this.options = { bot: false, level: 'normal', map: 'hotel', mode: 'heist' };
+    this.map = arena(this.options.map);
+    this.rules = RULES.heist;
     this.scores = new Map(); // survives a dropped connection
     this.gusTurns = new Map();
     this.twist = null;
@@ -51,7 +58,10 @@ export class Game {
     this.players.set(id, { id, seat, name, hat, role: null, epoch: 0, flags: 0 });
     this.send(id, { t: 'welcome', id: seat });
     if (this.phase === 'play') {
-      this.spawnRat(this.players.get(id), pick(HOMES));
+      this.spawnRat(this.players.get(id), pick(this.map.homes));
+      const p = this.players.get(id);
+      p.held = 0;
+      if (this.tally) p.team = this.rats().filter((r) => r !== p && r.team).length * 2 > this.rats().length - 1 ? 0 : 1;
       this.sendRound();
     }
     this.lobby();
@@ -72,8 +82,8 @@ export class Game {
     this.players.delete(id);
     if (this.phase === 'play') {
       if (p.role === 'gus') Object.assign(this.gus, { pid: null, goal: null, target: null });
-      else this.letGo(p);
-      if (!this.rats().length) this.phase = 'lobby';
+      else this.letGo(p), this.rules.lost?.(this, p);
+      if (!this.rats().some((r) => !r.bot)) this.phase = 'lobby';
       else this.sendRound();
     }
     this.lobby();
@@ -83,8 +93,22 @@ export class Game {
     return this.players.keys().next().value;
   }
 
+  /** People and bot rats. */
+  everyone() {
+    return [...this.players.values(), ...this.bots.values()];
+  }
+
   rats() {
-    return [...this.players.values()].filter((p) => p.role === 'rat');
+    return this.everyone().filter((p) => p.role === 'rat');
+  }
+
+  addBot(team) {
+    const n = this.bots.size, id = 'bot' + n;
+    const p = { id, seat: -1 - n, name: COUSINS[n % COUSINS.length], hat: pick(HATS), bot: true, epoch: 0, flags: 0 };
+    this.bots.set(id, p);
+    this.spawnRat(p, pick(this.map.spawns));
+    p.team = team;
+    return p;
   }
 
   all(msg) {
@@ -110,6 +134,7 @@ export class Game {
   message(id, m) {
     const p = this.players.get(id);
     if (!p) return;
+    if (m.t === 'busy') return void ((p.busy = !!m.v), this.tryStart()); // still fetching the map
     const playing = this.phase === 'play' && p.role;
     if (m.t === 'm' && playing) this.steer(p, m);
     else if (m.t === 'a' && playing) p.role === 'gus' ? this.swing() : this.ratAction(p);
@@ -121,19 +146,35 @@ export class Game {
       if (m.t === 'opt') {
         if (typeof m.bot === 'boolean') this.options.bot = m.bot;
         if (Object.hasOwn(BOT, m.level)) this.options.level = m.level;
+        if (Object.hasOwn(MAPS, m.map)) this.options.map = m.map;
+        if (Object.hasOwn(GAMES, m.mode)) this.options.mode = m.mode;
         this.lobby();
-      } else if (m.t === 'start') this.start();
+      } else if (m.t === 'start' && !this.starting) this.starting = LOAD_WAIT, this.tryStart();
     }
   }
 
   // ---------- round setup ----------
 
+  /** Starts as soon as everybody has the map, or when the wait is over. */
+  tryStart() {
+    if (!this.starting) return;
+    const waiting = [...this.players.values()].filter((p) => p.busy && !p.awayUntil);
+    if (waiting.length && this.starting > 0.01) return this.all({ t: 'wait', names: waiting.map((p) => p.name) });
+    this.start();
+  }
+
   start() {
+    this.starting = 0;
+    this.bots.clear();
+    this.map = arena(this.options.map);
+    this.mode = this.options.mode;
+    this.rules = RULES[this.mode];
+    this.tally = this.crown = null;
     const people = [...this.players.values()];
     this.phase = 'play';
     this.stage = 'steal';
     this.time = 0;
-    this.cage = pick(CAGE_SPOTS);
+    this.cage = pick(this.map.cages);
     this.rescue = 0;
     this.catches = 0;
     this.sway = { x: 0, z: 0, vx: 0, vz: 0 };
@@ -149,22 +190,20 @@ export class Game {
     // The Gus role goes to whoever has had it least; small groups get the bot.
     const turns = (p) => this.gusTurns.get(p.id) ?? 0;
     const human = this.options.bot || people.length < 3 ? null : shuffle(people).sort((a, b) => turns(a) - turns(b))[0];
-    this.gus = { ...makeGus(GUS_START), stun: INTRO, pid: human?.id ?? null };
-    this.night = this.left = human ? ROUND_TIME : nightFor(this.options.level, people.length);
-    const spawns = shuffle(RAT_SPAWNS);
+    this.gus = { ...makeGus(this.map.gus), stun: INTRO, pid: human?.id ?? null };
+    const spawns = shuffle(this.map.spawns);
     people.forEach((p, i) => {
       if (p !== human) return this.spawnRat(p, spawns[i]);
       this.gusTurns.set(p.id, turns(p) + 1);
       Object.assign(p, { role: 'gus', epoch: p.epoch + 1, budget: 0, flags: 0, stats: newStats() });
     });
     // A few ordinary rats start beside the players, the rest are spread over the hotel.
-    this.npcs = Array.from({ length: NPC_COUNT * (this.twist === 'convention' ? 2 : 1) }, (_, i) => makeNpc(this.eids.pop(), spawns[people.length + i] ?? randomSpot()));
+    this.npcs = Array.from({ length: NPC_COUNT * (this.twist === 'convention' ? 2 : 1) }, (_, i) => makeNpc(this.eids.pop(), spawns[people.length + i] ?? randomSpot(this.map)));
 
-    const spots = shuffle(LOOT_SPOTS);
-    const kinds = shuffle(Object.keys(LOOT).filter((k) => k !== 'cake'));
-    const heavy = kinds.find((k) => LOOT[k].need > 1), rest = kinds.filter((k) => k !== heavy).slice(0, lootCount(this.rats().length) - 1);
-    this.items = shuffle([heavy, ...rest]).map((kind, i) => this.makeItem(kind, spots[i]));
-    this.items.push({ ...this.makeItem('cake', CAKE_START), state: 'locked' });
+    this.items = this.rules.items(this, this.rats().length);
+    this.rules.start?.(this);
+    const seconds = human ? ROUND_TIME : nightFor(this.options.level, people.length);
+    this.night = this.left = this.rules.night?.(seconds, this.rats().length) ?? seconds;
     if (this.twist === 'crumbs') for (const p of this.rats()) this.givePower(p);
     this.sendRound();
     this.lobby();
@@ -177,23 +216,33 @@ export class Game {
   spawnRat(p, at) {
     Object.assign(p, {
       role: 'rat', eid: this.eids.pop(), x: at.x, z: at.z, yaw: 0, state: 'free', carry: null, dx: 0, dz: 0, run: false,
-      safe: 0, power: null, fx: {}, budget: 1, flags: 0, epoch: p.epoch + 1, stats: newStats(),
+      safe: 0, power: null, fx: {}, budget: 1, flags: 0, epoch: p.epoch + 1, stats: newStats(), team: null, held: 0, heardFor: 0,
     });
   }
 
   sendRound() {
     const rats = this.rats();
-    const friends = Object.fromEntries(rats.map((p) => [p.eid, { name: p.name, hat: p.hat }]));
+    const friends = Object.fromEntries(rats.map((p) => [p.eid, { name: p.name, hat: p.hat, ...(p.team === null ? {} : { team: p.team }) }]));
     const gus = this.gus.pid ? this.players.get(this.gus.pid).name : null;
     for (const p of this.players.values()) {
       const me = p.role === 'gus' ? this.gus : p;
       this.send(p.id, {
         t: 'round', role: p.role, gus, eid: p.eid, e: p.epoch, x: me.x, z: me.z, yaw: me.yaw, cage: this.cage,
-        loot: this.items.map((i) => i.kind), rats: rats.length, night: this.night, level: this.gus.pid ? null : this.options.level,
+        loot: this.items.map((i) => i.kind), rats: rats.length, night: this.night, map: this.map.id, mode: this.mode, team: p.team ?? null, level: this.gus.pid ? null : this.options.level,
         // Gus must not learn which rats are players, so only rats get this list.
         friends: p.role === 'rat' ? friends : null, power: p.power ?? null, twist: this.twist,
       });
     }
+  }
+
+  /** A bot rat walks here on the server; people walk on their own screens. */
+  moveBot(p, dt) {
+    if (p.role !== 'rat') return;
+    steerRat(this, p, dt);
+    if (this.phase !== 'play' || p.state !== 'free' || p.carry) return;
+    const v = (p.run ? RAT.run * (p.fx.zoom ? POWERS.zoom.speed : 1) : RAT.walk) * dt;
+    Object.assign(p, this.map.move(p.x, p.z, p.dx * v, p.dz * v, RAT.r));
+    if (Math.hypot(p.dx, p.dz) > 0.1) p.yaw = Math.atan2(p.dx, p.dz);
   }
 
   // ---------- player input ----------
@@ -211,7 +260,7 @@ export class Game {
     const d = Math.hypot(x - body.x, z - body.z);
     if (d < 0.001) return;
     const step = Math.min(d, p.budget);
-    const at = move(body.x, body.z, ((x - body.x) / d) * step, ((z - body.z) / d) * step, p.role === 'gus' ? GUS.r : RAT.r, p.role === 'gus');
+    const at = this.map.move(body.x, body.z, ((x - body.x) / d) * step, ((z - body.z) / d) * step, p.role === 'gus' ? GUS.r : RAT.r, p.role === 'gus');
     p.budget -= step;
     body.x = at.x;
     body.z = at.z;
@@ -234,8 +283,9 @@ export class Game {
     }
     if (p.state !== 'free') return;
     if (p.carry) return this.letGo(p);
+    if (this.rules.act?.(this, p)) return;
     const item = this.items
-      .filter((i) => i.state === 'free' && !(i.kind === 'cake' && this.splat > 0) && dist(p, i) < i.r + DRAG.grabRange && blocked(p.x, p.z, i.x, i.z) === 1)
+      .filter((i) => i.state === 'free' && !(i.kind === 'cake' && this.splat > 0) && dist(p, i) < i.r + DRAG.grabRange && this.map.open(p.x, p.z, i.x, i.z))
       .sort((a, b) => dist(p, a) - dist(p, b))[0];
     if (item) {
       p.carry = item;
@@ -244,7 +294,7 @@ export class Game {
       item.carriers.push(p);
       return this.event('grab', item);
     }
-    for (const { a, b } of TUNNELS) {
+    for (const { a, b } of this.map.tunnels) {
       const [from, to] = dist(p, a) < TUNNEL_RANGE ? [a, b] : dist(p, b) < TUNNEL_RANGE ? [b, a] : [];
       if (!from) continue;
       p.state = 'hidden';
@@ -298,8 +348,8 @@ export class Game {
     this.nextCrumb -= dt;
     const party = this.twist === 'crumbs' ? 2.5 : 1, wait = CRUMBS.respawn / party;
     if (this.crumbs.length < CRUMBS.count * party && this.nextCrumb <= 0) {
-      let spot = randomSpot();
-      for (let i = 0; i < 20 && rats.some((r) => dist(r, spot) < 5); i++) spot = randomSpot();
+      let spot = randomSpot(this.map);
+      for (let i = 0; i < 20 && rats.some((r) => dist(r, spot) < 5); i++) spot = randomSpot(this.map);
       this.crumbs.push(spot);
       this.nextCrumb = this.time < 1 ? 0 : wait;
     }
@@ -332,7 +382,7 @@ export class Game {
     this.event('swing', g);
     const off = (r) => Math.abs(angleDiff(Math.atan2(r.x - g.x, r.z - g.z), g.yaw));
     const hit = this.targets()
-      .filter((r) => dist(g, r) < GUS.reach && (off(r) < GUS.arc || dist(g, r) < 0.8) && blocked(g.x, g.z, r.x, r.z) === 1)
+      .filter((r) => dist(g, r) < GUS.reach && (off(r) < GUS.arc || dist(g, r) < 0.8) && this.map.open(g.x, g.z, r.x, r.z))
       .sort((a, b) => off(a) + dist(g, a) * 0.4 - off(b) - dist(g, b) * 0.4)[0];
     for (const n of this.npcs) if (n !== hit && !(n.dazed > 0) && dist(g, n) < 5) scare(n, g);
     if (!hit) return;
@@ -344,6 +394,7 @@ export class Game {
       return this.stunGus(g.pid ? GUS.slip : BOT[this.options.level].slip);
     }
     this.letGo(hit);
+    this.rules.lost?.(this, hit);
     hit.state = 'flung';
   }
 
@@ -393,12 +444,15 @@ export class Game {
   tick(dt) {
     this.clock += dt;
     for (const p of [...this.players.values()]) if (p.awayUntil && this.clock > p.awayUntil) this.leave(p.id);
+    if (this.starting) (this.starting = Math.max(0.01, this.starting - dt)), this.tryStart();
     if (this.phase !== 'play') return;
     this.time += dt;
     this.left -= dt;
     const g = this.gus, rats = this.rats();
 
-    for (const p of this.players.values()) {
+    for (const p of this.bots.values()) this.moveBot(p, dt);
+    if (this.phase !== 'play') return;
+    for (const p of this.everyone()) {
       // No news from a player means hands off, not "keep pulling".
       if (this.time - (p.heard ?? 0) > 0.6) Object.assign(p, { dx: 0, dz: 0, run: false });
       const speed = p.role === 'gus' ? (g.stun > 0 ? 0 : GUS.speed) : RAT.run * (p.fx.zoom ? POWERS.zoom.speed : 1);
@@ -406,7 +460,7 @@ export class Game {
     }
     for (const p of rats) {
       p.safe -= dt;
-      if (p.state === 'flung' && !fly(p, dt)) {
+      if (p.state === 'flung' && !fly(this.map, p, dt)) {
         this.capture(p);
         if (this.phase !== 'play') return;
       }
@@ -416,16 +470,16 @@ export class Game {
         this.event('tunnel', p);
       }
       const moving = Math.hypot(p.dx, p.dz) > 0.1;
-      p.spotted = moving && p.state === 'free' && this.freeze > 0 && this.freeze < WHISTLE.hold - 0.4;
+      p.spotted = p.heardFor > 0 || (moving && p.state === 'free' && this.freeze > 0 && this.freeze < WHISTLE.hold - 0.4);
       p.flags = (p.run && moving && !p.carry && p.state === 'free' ? F.RUN : 0) | (p.carry ? F.CARRY : 0) |
         (p.state === 'caged' ? F.CAGED : 0) | (p.state === 'hidden' ? F.HIDDEN : 0) | (p.state === 'flung' ? F.FLUNG | F.DAZED : 0) |
-        (p.fx.ghost ? F.GHOST : 0) | (p.fx.zoom ? F.ZOOM : 0) | (p.fx.mighty ? F.MIGHTY : 0);
+        (p.fx.ghost ? F.GHOST : 0) | (p.fx.zoom ? F.ZOOM : 0) | (p.fx.mighty ? F.MIGHTY : 0) | (this.rules.flags?.(this, p) ?? 0);
     }
     this.whistleIn -= dt;
     this.freeze -= dt;
     const frozen = this.freeze > 0 && this.freeze < WHISTLE.hold;
     for (const n of this.npcs) {
-      if (!frozen || n.dazed > 0 || n.decoy) stepNpc(n, dt);
+      if (!frozen || n.dazed > 0 || n.decoy) stepNpc(this.map, n, dt);
       else n.flags = 0;
     }
     if (!frozen) this.spreadOut(dt, rats);
@@ -438,13 +492,14 @@ export class Game {
       const places = [...this.items.filter((i) => i.state === 'free'), ...(rats.some((r) => r.state === 'caged') ? [this.cage] : [])];
       const level = BOT[this.options.level];
       const eyes = this.twist === 'blackout' ? { ...level, sight: level.sight * 0.6 } : level;
-      if (stepBotGus(g, eyes, this.targets(), places, dt, rats.length)) this.swing();
+      if (stepBotGus(this.map, g, eyes, this.targets(), places, dt, rats.length)) this.swing();
       if (!g.target && this.whistleIn < -level.whistle) this.whistle();
     }
 
     this.dragItems(dt, rats.length);
     if (this.phase === 'play') this.runCage(dt, rats);
-    if (this.phase === 'play' && this.left <= 0) this.end('gus', 'sunrise');
+    if (this.phase === 'play') this.rules.tick?.(this, dt, rats);
+    if (this.phase === 'play' && this.left <= 0) this.rules.sunrise ? this.rules.sunrise(this) : this.end('gus', 'sunrise');
     if (this.phase === 'play') this.snapshot();
   }
 
@@ -455,21 +510,22 @@ export class Game {
       const d = dist(n, r);
       if (r === n || d > 0.55 || n.dazed > 0) continue;
       const a = d > 0.01 ? Math.atan2(n.x - r.x, n.z - r.z) : n.eid;
-      Object.assign(n, move(n.x, n.z, Math.sin(a) * dt * 1.2, Math.cos(a) * dt * 1.2, RAT.r));
+      Object.assign(n, this.map.move(n.x, n.z, Math.sin(a) * dt * 1.2, Math.cos(a) * dt * 1.2, RAT.r));
     }
     for (const n of this.npcs) for (const i of this.items) {
       const d = dist(n, i), gap = i.r + 0.2;
       if (i.state === 'home' || d > gap || d < 0.01 || n.fly) continue;
-      Object.assign(n, move(n.x, n.z, ((n.x - i.x) / d) * (gap - d), ((n.z - i.z) / d) * (gap - d), RAT.r));
+      Object.assign(n, this.map.move(n.x, n.z, ((n.x - i.x) / d) * (gap - d), ((n.z - i.z) / d) * (gap - d), RAT.r));
     }
   }
 
   /** Loot is a sliding, turning body: rats pull on it where they hold it, weight and friction do the rest. */
   dragItems(dt, ratCount) {
+    const { move, homes } = this.map;
     this.splat -= dt;
     const loose = this.items.filter((i) => i.state !== 'home');
     for (const item of loose) {
-      const n = item.carriers.length, cake = item.kind === 'cake', weight = Math.min(item.need, ratCount);
+      const n = item.carriers.length, cake = item.kind === 'cake', weight = this.rules.weight?.(this, item) ?? Math.min(item.need, ratCount);
       const v0x = item.vx, v0z = item.vz;
       let rush = false, idle = true;
       if (n) {
@@ -528,7 +584,7 @@ export class Game {
         p.yaw = Math.atan2(item.x - at.x, item.z - at.z);
       }
       if (cake) this.swayCake(item, (item.vx - v0x) / dt, (item.vz - v0z) / dt, rush, dt);
-      const home = item.state === 'free' && HOMES.find((h) => dist(item, h) < h.r + item.r * 0.4);
+      const home = item.state === 'free' && homes.find((h) => dist(item, h) < h.r + item.r * 0.4);
       if (home) {
         this.deliver(item, home);
         if (this.phase !== 'play') return;
@@ -538,6 +594,7 @@ export class Game {
 
   /** Two pieces of loot that touch push each other apart, the lighter one more. */
   collide(a, b) {
+    const { move } = this.map;
     const d = dist(a, b), gap = (a.r + b.r) * 0.8;
     if (a === b || d >= gap || d < 0.001) return;
     const nx = (b.x - a.x) / d, nz = (b.z - a.z) / d, share = a.need / (a.need + b.need), closing = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
@@ -577,13 +634,8 @@ export class Game {
       if (item.kind !== 'cake') this.givePower(p);
     }
     item.state = 'home';
-    if (item.kind === 'cake') return this.end('rats', 'cake');
-    this.event('deliver', home, { kind: item.kind });
-    if (this.items.every((i) => i.kind === 'cake' || i.state === 'home')) {
-      this.stage = 'cake';
-      this.items.at(-1).state = 'free';
-      this.event('cake', CAKE_START);
-    }
+    if (item.kind !== 'cake') this.event('deliver', home, { kind: item.kind });
+    this.rules.home(this, item, home);
   }
 
   runCage(dt, rats) {
@@ -602,7 +654,7 @@ export class Game {
       p.state = 'free';
       p.safe = 2;
       const a = rand(0, 6.28);
-      this.teleport(p, move(this.cage.x, this.cage.z, Math.sin(a) * 1.5, Math.cos(a) * 1.5, RAT.r));
+      this.teleport(p, this.map.move(this.cage.x, this.cage.z, Math.sin(a) * 1.5, Math.cos(a) * 1.5, RAT.r));
     }
     this.event('free', this.cage);
   }
@@ -617,19 +669,23 @@ export class Game {
       cr: round2(this.rescue / CAGE.rescueTime), w: round2(Math.hypot(this.sway.x, this.sway.z) / SWAY.limit), tl: [round2(this.sway.x), round2(this.sway.z)], sp: this.splat > 0 ? 1 : 0,
       fz: this.freeze > 0 ? round2(this.freeze) : 0,
       b: this.butter.map((b) => [round2(b.x), round2(b.z)]),
+      m: this.rules.view?.(this) ?? null,
     };
     const row = (r, mask) => [r.eid, round2(r.x), round2(r.z), round2(r.yaw), r.flags & mask];
-    const forRats = { ...base, r: rats.map((r) => row(r, 511)), c: this.crumbs.map((c) => [round2(c.x), round2(c.z)]) };
-    const forGus = { ...base, wh: Math.max(0, Math.ceil(this.whistleIn)), r: rats.filter((r) => !(r.flags & (F.GHOST | F.HIDDEN))).map((r) => row(r, PUBLIC_FLAGS)), c: [] };
+    const forRats = { ...base, r: rats.map((r) => row(r, 1023)), c: this.crumbs.map((c) => [round2(c.x), round2(c.z)]) };
+    const forGus = { ...base, m: this.rules.view?.(this, true) ?? null, wh: Math.max(0, Math.ceil(this.whistleIn)), r: rats.filter((r) => !(r.flags & (F.GHOST | F.HIDDEN))).map((r) => row(r, PUBLIC_FLAGS)), c: [] };
     for (const p of this.players.values()) this.send(p.id, p.role === 'gus' ? forGus : forRats);
   }
 
-  end(winner, why) {
+  /** champion: the one rat that won (King Rat). team: the family that won (Rival Families). */
+  end(winner, why, champion = null, team = null) {
     this.phase = 'end';
+    const won = (p) => (p.role === 'gus') === (winner === 'gus') && (!champion || p === champion) && (team === null || p.team === team);
     for (const p of this.players.values()) {
-      if ((p.role === 'gus') === (winner === 'gus')) this.scores.set(p.id, (this.scores.get(p.id) ?? 0) + 1);
+      if (won(p)) this.scores.set(p.id, (this.scores.get(p.id) ?? 0) + 1);
     }
-    this.all({ t: 'end', winner, why, left: Math.max(0, Math.ceil(this.left)), stats: [...this.players.values()].filter((p) => p.role).map((p) => ({ name: p.name, role: p.role, ...p.stats })) });
+    const stats = this.everyone().filter((p) => p.role).map((p) => ({ name: p.name, role: p.role, team: p.team ?? null, held: Math.floor(p.held ?? 0), won: won(p), ...p.stats }));
+    for (const p of this.players.values()) this.send(p.id, { t: 'end', winner, why, mode: this.mode, won: won(p), champion: champion?.name ?? null, team, left: Math.max(0, Math.ceil(this.left)), stats });
     this.lobby();
   }
 }

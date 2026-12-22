@@ -1,4 +1,4 @@
-// Every tunable number and the whole hotel layout. Units are metres and seconds.
+// Every tunable number. The maps are in maps.js. Units are metres and seconds.
 // x grows east, z grows south. yaw 0 faces +z, forward = (sin yaw, cos yaw).
 export const TICK = 1 / 20;
 export const ROUND_TIME = 300;
@@ -37,91 +37,14 @@ export const LOOT = {
 /** Things to steal before the cake: bigger families get a longer list. */
 export const lootCount = (rats) => (rats < 4 ? 3 : rats < 6 ? 4 : 5);
 
-export const BOUNDS = { x0: -20, x1: 20, z0: -14, z1: 14 };
-export const WALL_H = 6.4;
-export const DOOR_H = 4.1;
-
-export const ROOMS = [
-  { id: 'lobby', x0: -20, x1: -8, z0: -14, z1: 4 },
-  { id: 'ballroom', x0: -8, x1: 12, z0: -14, z1: 4 },
-  { id: 'kitchen', x0: 12, x1: 20, z0: -14, z1: 4 },
-  { id: 'laundry', x0: -20, x1: -6, z0: 4, z1: 14 },
-  { id: 'hall', x0: -6, x1: 8, z0: 4, z1: 14 },
-  { id: 'pantry', x0: 8, x1: 20, z0: 4, z1: 14 },
-];
-
-// Inner walls: axis 'x' = wall at constant x running along z, axis 'z' = the reverse.
-// doors are the centres of 2.6 m gaps along the wall.
-export const DOOR_W = 2.6;
-export const WALL_T = 0.4;
-export const WALLS = [
-  { axis: 'x', at: -8, from: -14, to: 4, doors: [-9, 0] },
-  { axis: 'x', at: 12, from: -14, to: 4, doors: [-9.5, 0] },
-  { axis: 'z', at: 4, from: -20, to: 20, doors: [-14, 1, 16] },
-  { axis: 'x', at: -6, from: 4, to: 14, doors: [9] },
-  { axis: 'x', at: 8, from: 4, to: 14, doors: [9] },
-];
-
-// Furniture. r = round, w/d = box. low = rats can run underneath, only Gus is blocked.
-export const PROPS = [
-  { kind: 'table', x: -4, z: -10, r: 1.3, low: true },
-  { kind: 'table', x: -4, z: -4.8, r: 1.3, low: true },
-  { kind: 'table', x: -3.6, z: 0.4, r: 1.3, low: true },
-  { kind: 'table', x: 8, z: -10, r: 1.3, low: true },
-  { kind: 'table', x: 8, z: -4.8, r: 1.3, low: true },
-  { kind: 'table', x: 7.6, z: 0.4, r: 1.3, low: true },
-  { kind: 'stage', x: 2, z: -12.7, w: 7, d: 2.2 },
-  { kind: 'counter', x: 19.2, z: -5.5, w: 1.2, d: 9 },
-  { kind: 'stove', x: 16.4, z: -13.3, w: 5, d: 1.1 },
-  { kind: 'island', x: 15.6, z: -5, w: 1.8, d: 4.6, low: true },
-  { kind: 'desk', x: -14, z: -11.6, w: 6, d: 1.1 },
-  { kind: 'sofa', x: -19, z: -5, w: 1.4, d: 4 },
-  { kind: 'coffee', x: -15.8, z: -5, w: 1.8, d: 2.6, low: true },
-  { kind: 'plant', x: -9, z: -13, r: 0.5 },
-  { kind: 'plant', x: -19, z: 3, r: 0.5 },
-  { kind: 'clock', x: -19.35, z: -12.6, r: 0.55 },
-  { kind: 'washers', x: -13, z: 13.3, w: 8, d: 1.1 },
-  { kind: 'folding', x: -13, z: 9, w: 4, d: 1.7, low: true },
-  { kind: 'basket', x: -7.5, z: 5.4, r: 0.7 },
-  { kind: 'basket', x: -18.6, z: 5.6, r: 0.7 },
-  { kind: 'plant', x: 7.2, z: 13.2, r: 0.5 },
-  { kind: 'plant', x: -5.2, z: 4.9, r: 0.5 },
-  { kind: 'bench', x: 2, z: 13.2, w: 3.4, d: 0.9, low: true },
-  { kind: 'shelf', x: 14, z: 7, w: 5, d: 0.9 },
-  { kind: 'shelf', x: 14, z: 10.6, w: 5, d: 0.9 },
-  { kind: 'barrel', x: 8.9, z: 4.9, r: 0.6 },
-  { kind: 'barrel', x: 10.2, z: 4.9, r: 0.6 },
-  { kind: 'barrel', x: 19.2, z: 4.9, r: 0.6 },
-];
-
-// Two rat holes at opposite ends, so Gus cannot win by standing in front of one.
-export const HOMES = [{ x: 19, z: 12.6, r: 1.4 }, { x: -19, z: 12.4, r: 1.4 }];
 // Seconds a dropped player keeps their place (phones lock, Wi-Fi blinks).
 export const GRACE = 20;
-export const CAKE_START = { x: 2, z: -5 };
-export const GUS_START = { x: 1, z: 7 };
-export const CAGE_SPOTS = [{ x: -18.4, z: -8.5 }, { x: -8.8, z: 7.9 }, { x: -3.8, z: 12.4 }];
-export const TUNNELS = [
-  { a: { x: -19.4, z: -1 }, b: { x: 8.7, z: 13.3 } },
-  { a: { x: -7.3, z: -13.4 }, b: { x: -6.8, z: 13.3 } },
-  { a: { x: 12.7, z: -13.4 }, b: { x: 7.3, z: 5 } },
-];
+// How close to a tunnel a rat must be to use it.
 export const TUNNEL_RANGE = 1.0;
-export const LOOT_SPOTS = [
-  { x: -6.5, z: -7.5 }, { x: 10.6, z: -7.4 }, { x: 10.6, z: 2.8 }, { x: -6.5, z: 2.7 },
-  { x: 13.4, z: -2.4 }, { x: 17.2, z: -1.2 }, { x: 17.4, z: -11.4 },
-  { x: -12, z: -9.4 }, { x: -17, z: 0.6 }, { x: -10, z: -5 },
-  { x: -18.4, z: 8 }, { x: -9.4, z: 11.4 }, { x: -11.5, z: 5.6 },
-  { x: -3.4, z: 7 }, { x: 5.4, z: 11.2 },
-];
-export const RAT_SPAWNS = [
-  { x: 18, z: 9 }, { x: 17.4, z: 12.4 }, { x: 10.4, z: 12.4 }, { x: 13, z: 12.6 },
-  { x: 14, z: 8.8 }, { x: 10, z: 8.8 }, { x: 15.4, z: 12.6 }, { x: 18.4, z: 7 },
-];
 
 // Bit flags on each rat in a snapshot. GHOST and up are power-ups and are never sent to Gus.
-export const F = { RUN: 1, CARRY: 2, CAGED: 4, DAZED: 8, HIDDEN: 16, GHOST: 32, ZOOM: 64, MIGHTY: 128, FLUNG: 256 };
-export const PUBLIC_FLAGS = 31 | 256;
+export const F = { RUN: 1, CARRY: 2, CAGED: 4, DAZED: 8, HIDDEN: 16, GHOST: 32, ZOOM: 64, MIGHTY: 128, FLUNG: 256, CROWN: 512 };
+export const PUBLIC_FLAGS = 31 | 256 | 512; // everybody can see who wears the crown
 
 // Bot Gus. chase + perRat for each rat = m/s, never above BOT_TOP (rats run at 5.6), sight/hear = metres, react/memory/slip = seconds,
 // fooled = chance per second of losing a rat that walks beside another rat,
@@ -158,5 +81,23 @@ export const TWISTS = {
   wax: { name: 'Fresh Wax', hint: 'The floors are slippery.' },
 };
 
-// Where the windows are: x, z and the direction they face into the room, in degrees.
-export const WINDOWS = [[-5.2, -14, 0], [9.4, -14, 0], [-16, -14, 0], [-11.4, -14, 0], [-20, -8.8, 90], [-20, 0.8, 90], [-20, 9, 90], [-9.6, 14, 180], [-16.4, 14, 180], [2, 14, 180], [20, -8, -90], [20, -3, -90], [20, 8, -90]];
+// The five games. The rules are in src/modes.js; every one can be played on every map.
+export const GAMES = {
+  heist: { plan: ["Walk: you look like any other rat. Running or dragging gives you away.", "Drag: bring everything on the list to a rat hole. Heavy things need friends.", "Crumbs: golden ones give power-ups. Stand by the cage to free a friend.", "Cake: it comes last. Rush it and it topples."], name: 'Cake Heist', hint: 'Steal everything on the list, then the wedding cake.', rat: 'Steal everything on the list, then bring the cake home.', gus: 'Stop the rats from getting the cake into a rat hole.' },
+  feast: {
+    plan: ["Fetch: everything you take home counts, and new loot keeps appearing.", "Choose: a ring is worth 1, a marble bust 3, but heavy things need friends.", "Hurry: fill the larder before the sun comes up."],
+    name: 'Midnight Feast', hint: 'Loot never runs out. Fill the larder before sunrise.', rat: 'Loot keeps coming. Heavy things are worth more. Fill the larder before sunrise.', gus: 'Loot keeps coming. Do not let the rats fill their larder.',
+    target: (rats, level) => Math.round((6 + 4 * rats) * { easy: 0.8, normal: 1, hard: 1, human: 1.1 }[level]),
+  },
+  hide: {
+    plan: ["Blend: walk like the ordinary rats and stay near them.", "Squeak: every 16 seconds you squeak, and Gus hears where you are.", "Help: a caged friend can be freed. One free rat at sunrise is enough."],
+    name: 'Hide and Squeak', hint: 'Survive until sunrise. Everybody squeaks now and then.', rat: 'Blend in and survive until sunrise. Now and then you cannot help but squeak.', gus: 'Cage every rat before sunrise. Listen for the squeaks.',
+    every: 16, shown: 2, night: (seconds, rats) => Math.round(100 + 10 * rats),
+  },
+  crown: {
+    plan: ["Grab: walk over the crown to put it on. Your time only counts while you wear it.", "Steal: press the grab button next to the king.", "Run: everybody can see the crown, Gus too. First to 40 seconds wins, or 45 if you are alone."],
+    name: 'King Rat', hint: 'Every rat for itself. Keep the crown the longest.', rat: 'Every rat for itself. Grab the crown and keep it. Press the button next to the king to steal it.', gus: 'The king wears a crown that even you can see. Catch the king.',
+    target: (rats) => (rats < 2 ? 45 : 40), range: 0.8, reach: 1.5, safe: 2.5,
+  },
+  rivals: { target: (rats) => (rats < 3 ? 5 : rats < 5 ? 7 : 10), plan: ["Split: two families, each with its own rat hole. A bot cousin fills an empty place.", "Drag: loot counts for the hole it ends up in. You can pull it out of their paws.", "Win: new loot keeps turning up. First family to the target wins."], name: 'Rival Families', hint: 'Two families, one building. Most loot wins.', rat: 'Two families. Drag loot to your own hole, or take it from the others.', gus: 'Two families are robbing you at once. Stop them both.' },
+};

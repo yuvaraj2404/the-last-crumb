@@ -1,29 +1,38 @@
 import * as THREE from 'three';
-import { ROOMS, WALL_H } from '../shared/config.js';
-import { blocked } from '../shared/collide.js';
-import { A } from './assets.js';
 import { grainTexture } from './effects.js';
 
-const LAMP = { lobby: [-14, 4.6, -4.2], ballroom: [2, 4.4, -5], kitchen: [15.6, 4.2, -5], laundry: [-12.6, 4.2, 8.7], hall: [1, 4.9, 9], pantry: [14, 4.2, 9.6] };
-
-/** Out-of-focus city lights behind the windows. */
-function outside(night) {
+/** What is behind the windows, by night and at sunrise: sky colours from top to bottom, dark shapes on the horizon, out-of-focus lights. */
+const VIEWS = {
+  hotel: { night: ['#04060d', '#0a1122', '#1c2233'], day: ['#33476f', '#c98a6a', '#ffcf8d'], land: ['#070a12', '#4d3a40'], high: 90, lights: ['#ffb35a', '#ffd9a0', '#ff8a4a', '#9fc4ff', '#ffc46b'], many: 46 },
+  castle: { night: ['#05070f', '#0d1830', '#2a3a58'], day: ['#3a4a70', '#d08a62', '#ffd296'], land: ['#04060a', '#3a2f38'], high: 60, lights: ['#ffb35a', '#ff9a4a'], many: 7, moon: true },
+  garden: { night: ['#060b18', '#11223c', '#25405a'], day: ['#4a6a94', '#e0a27e', '#ffdca4'], land: ['#04090a', '#2c3a34'], high: 150, lights: ['#cfe4ff', '#a8c8ff'], many: 5, moon: true },
+  works: { night: ['#070809', '#14171c', '#3a2f28'], day: ['#4a5262', '#b98a72', '#f5c48e'], land: ['#050506', '#3c3436'], high: 130, lights: ['#ffcf7a', '#ff9a3a', '#ff5a3a', '#fff0d0'], many: 26 },
+  wharf: { night: ['#03070d', '#081a26', '#123240'], day: ['#2f5068', '#c88f72', '#ffd49a'], land: ['#020608', '#24343c'], high: 20, lights: ['#ffb35a', '#ffd9a0', '#7fe0d0'], many: 14, moon: true },
+};
+function outside(look, night) {
   const c = document.createElement('canvas');
   [c.width, c.height] = [256, 416];
   const g = c.getContext('2d'), sky = g.createLinearGradient(0, 0, 0, 416);
-  (night ? ['#04060d', '#0a1122', '#1c2233'] : ['#33476f', '#c98a6a', '#ffcf8d']).forEach((col, i) => sky.addColorStop(i / 2, col));
+  (night ? look.night : look.day).forEach((col, i) => sky.addColorStop(i / 2, col));
   g.fillStyle = sky;
   g.fillRect(0, 0, 256, 416);
   const rnd = (i) => Math.abs(Math.sin(i * 91.7) * 9371.3) % 1;
+  if (look.moon && night) {
+    g.filter = 'blur(3px)';
+    const halo = g.createRadialGradient(176, 92, 4, 176, 92, 90);
+    [[0, 'rgba(235,243,255,1)'], [0.2, 'rgba(225,236,255,.9)'], [0.24, 'rgba(150,180,230,.3)'], [1, 'rgba(120,150,210,0)']].forEach(([at, c]) => halo.addColorStop(at, c));
+    g.fillStyle = halo;
+    g.fillRect(0, 0, 256, 260);
+  }
   g.filter = 'blur(7px)';
-  g.fillStyle = night ? '#070a12' : '#4d3a40';
-  for (let i = 0; i < 8; i++) g.fillRect(i * 36 - 14, 250 + rnd(i) * 90, 34, 300);
+  g.fillStyle = look.land[night ? 0 : 1];
+  for (let i = 0; i < 8; i++) g.fillRect(i * 36 - 14, 340 - look.high + rnd(i) * look.high, 34, 400);
   g.filter = 'blur(2px)';
   g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < look.many; i++) {
     const r = 5 + rnd(i + 40) * 11;
     g.globalAlpha = (night ? 0.5 : 0.12) * (0.3 + rnd(i + 9) * 0.7);
-    g.fillStyle = ['#ffb35a', '#ffd9a0', '#ff8a4a', '#9fc4ff', '#ffc46b'][i % 5];
+    g.fillStyle = look.lights[i % look.lights.length];
     g.beginPath();
     g.arc(rnd(i) * 256, 262 + rnd(i + 77) * 150, r, 0, 7);
     g.fill();
@@ -45,26 +54,24 @@ function glowFromInside() {
 }
 
 /** Which rooms can be seen from which, found by trying many sight lines through the doors. */
-const VISIBLE = Object.fromEntries(ROOMS.map((a) => [a.id, new Set(ROOMS.filter((b) => {
+const visible = ({ rooms, open }) => Object.fromEntries(rooms.map((a) => [a.id, new Set(rooms.filter((b) => {
   const spot = (r) => [r.x0 + Math.random() * (r.x1 - r.x0), r.z0 + Math.random() * (r.z1 - r.z0)];
-  for (let i = 0; i < 6000; i++) if (a === b || blocked(...spot(a), ...spot(b)) === 1) return true;
+  for (let i = 0; i < 6000; i++) if (a === b || open(...spot(a), ...spot(b))) return true;
   return false;
 }).map((r) => r.id))]));
 const SHADOW = 0.85; // how firmly moving things sit on the floor
-const roomAt = (p) => ROOMS.find((q) => p.x >= q.x0 && p.x < q.x1 && p.z >= q.z0 && p.z < q.z1);
 
 const shared = { uBake: { value: new THREE.Color(1, 1, 1) }, uTorch: { value: 0 }, uGrain: { value: null } };
 /** Polished floors: what the live mirror sees (view.js fills it in), and how freshly waxed they are. */
 export const shine = { uMirror: { value: null }, uMirrorAt: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uWax: { value: 0 } };
-const POLISHED = /parquet|medallion|marble|floortile|checker/;
 /** Where each room's reflection picture is taken from. */
 const middle = (r) => new THREE.Vector3((r.x0 + r.x1) / 2 + 0.6, 2.2, (r.z0 + r.z1) / 2 + 1.6);
 
 /** Uses the light stored in the lightmap or vertex colours instead of the live lamps; lamps only add highlights. */
-function bakedLight(m, room) {
-  const vertex = !m.lightMap, polished = !vertex && POLISHED.test(m.name);
+function bakedLight(m, room, map) {
+  const vertex = !m.lightMap, polished = !vertex && map.polished.some((n) => m.name.includes(n));
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, polished && shine, { uLamp: { value: new THREE.Vector3(...LAMP[room.id]) }, uAt: { value: middle(room) }, uLow: { value: new THREE.Vector3(room.x0, 0, room.z0) }, uHigh: { value: new THREE.Vector3(room.x1, WALL_H, room.z1) } });
+    Object.assign(s.uniforms, shared, polished && shine, { uLamp: { value: new THREE.Vector3(...map.lamps[room.id].slice(0, 3)) }, uAt: { value: middle(room) }, uLow: { value: new THREE.Vector3(room.x0, 0, room.z0) }, uHigh: { value: new THREE.Vector3(room.x1, map.height, room.z1) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader
@@ -109,11 +116,17 @@ function bakedLight(m, room) {
   return m;
 }
 
-export function createWorld(scene, renderer, portraits) {
-  shared.uGrain.value = grainTexture();
-  shine.uMirror.value = new THREE.DataTexture(new Uint8Array(4), 1, 1);
-  shine.uMirror.value.needsUpdate = true;
-  const windowMat = new THREE.MeshBasicMaterial({ map: outside(true) }), dawnMat = new THREE.MeshBasicMaterial({ map: outside(false), transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+/** The picture a floor mirrors while there is no live one. */
+export const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+blank.needsUpdate = true;
+shine.uMirror.value = blank;
+
+/** One map in the scene. file = { scene, light } from loadMap. */
+export function createWorld(scene, renderer, portraits, map, file) {
+  shared.uGrain.value ??= grainTexture();
+  const { rooms, roomAt } = map, VISIBLE = visible(map), root = new THREE.Group();
+  scene.add(root);
+  const windowMat = new THREE.MeshBasicMaterial({ map: outside(VIEWS[map.id], true) }), dawnMat = new THREE.MeshBasicMaterial({ map: outside(VIEWS[map.id], false), transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const special = {
     window: windowMat,
     flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.6, 0.9), toneMapped: false }),
@@ -121,11 +134,11 @@ export function createWorld(scene, renderer, portraits) {
     void: new THREE.MeshBasicMaterial({ color: 0x050403 }),
     glass: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.03, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
   };
-  const byRoom = Object.fromEntries(ROOMS.map((r) => [r.id, []])), made = new Map();
-  const hotel = A.hotel.scene, extra = [], sorted = [], pictures = [];
+  const byRoom = Object.fromEntries(rooms.map((r) => [r.id, []])), made = new Map();
+  const hotel = file.scene, extra = [], sorted = [], pictures = [];
   hotel.traverse((o) => {
     if (!o.isMesh) return;
-    const name = o.material.name, room = ROOMS.find((r) => (o.name + ' ' + o.parent?.name).includes('_' + r.id))?.id;
+    const name = o.material.name, room = rooms.find((r) => (o.name + ' ' + o.parent?.name).includes('_' + r.id))?.id;
     if (room) sorted.push([o, room]);
     if (special[name]) {
       o.material = special[name];
@@ -145,25 +158,26 @@ export function createWorld(scene, renderer, portraits) {
     if (!made.has(key)) {
       const m = o.material.clone();
       m.vertexColors = !arch;
-      m.lightMap = arch ? A.light : null;
+      m.lightMap = arch ? file.light : null;
       for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = renderer.userData.phone ? 4 : 12;
       if (name.includes('jacquard')) m.color.setRGB(0.5, 0.62, 0.62); // calmer red
       if (name.includes('mirror')) Object.assign(m, { roughnessMap: null, metalnessMap: null, roughness: 0.16, metalness: 0.85 }); // clean the old glass
-      made.set(key, bakedLight(m, ROOMS.find((r) => r.id === (room ?? 'ballroom'))));
-      byRoom[room ?? 'ballroom'].push(m);
+      made.set(key, bakedLight(m, rooms.find((r) => r.id === (room ?? map.main)), map));
+      byRoom[room ?? map.main].push(m);
     }
     o.material = made.get(key);
     o.receiveShadow = o.castShadow = false;
   });
   for (const [o, dawn] of extra) o.add(dawn);
-  scene.add(hotel);
+  root.add(hotel);
 
   // Moving things are lit live: warm lamps, plus reflections of the room they stand in.
-  const lamps = Object.entries(LAMP).map(([id, p]) => {
-    const l = new THREE.PointLight({ lobby: 0xffb877, ballroom: 0xffb26b, kitchen: 0xffdcb4, laundry: 0xfff0dc, hall: 0xffb26b, pantry: 0xffa85c }[id], id === 'ballroom' ? 62 : 36, 17, 1.7);
-    l.position.set(...p);
-    l.userData.power = l.intensity;
-    scene.add(l);
+  // Always six, so that materials stay ready when the map changes.
+  const lamps = Array.from({ length: 6 }, (_, i) => {
+    const [x, y, z, color, power] = map.lamps[rooms[i]?.id] ?? [0, 5, 0, 0xffffff, 0], l = new THREE.PointLight(color, power, 17, 1.7);
+    l.position.set(x, y, z);
+    l.userData.power = power;
+    root.add(l);
     return l;
   });
   const fill = new THREE.HemisphereLight(0xffd9b0, 0x4a3226, 0.35);
@@ -174,44 +188,62 @@ export function createWorld(scene, renderer, portraits) {
   Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 20 });
   key.shadow.radius = renderer.userData.phone ? 2 : 5; // wide blur shows its dots on the coarser phone shadow
   key.shadow.bias = -0.002;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 28).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: SHADOW, depthWrite: false }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(map.bounds.x1 - map.bounds.x0, map.bounds.z1 - map.bounds.z0).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: SHADOW, depthWrite: false }));
   floor.position.y = 0.022;
   floor.receiveShadow = true;
   const torch = new THREE.SpotLight(0xfff0d2, 0, 20, 0.46, 0.55, 1.1);
   torch.userData.power = 0; // set by whoever is looking
-  scene.add(fill, key, key.target, floor, torch, torch.target);
+  root.add(fill, key, key.target, floor, torch, torch.target);
 
   // Photograph each room from its middle: those pictures become the reflections.
   const env = {};
   let target, cube, pm;
+  const targets = []; // finished reflections
   /** An empty reflection for everything, so materials are prepared once, in their final form. */
   function blankReflections() {
     target = new THREE.WebGLCubeRenderTarget(renderer.userData.phone ? 256 : 512, { type: THREE.HalfFloatType });
     cube = new THREE.CubeCamera(0.1, 60, target);
     pm = new THREE.PMREMGenerator(renderer);
     cube.update(renderer, new THREE.Scene());
-    scene.environment = pm.fromCubemap(target.texture).texture;
+    targets.push(pm.fromCubemap(target.texture));
+    scene.environment = targets[0].texture;
     for (const m of Object.values(byRoom).flat()) m.envMap = scene.environment;
   }
   function reflections() {
     const tone = renderer.toneMapping;
     renderer.toneMapping = THREE.NoToneMapping;
-    for (const r of ROOMS) {
+    for (const r of rooms) {
       cube.position.copy(middle(r));
       cube.update(renderer, scene);
-      env[r.id] = pm.fromCubemap(target.texture).texture;
+      targets.push(pm.fromCubemap(target.texture));
+      env[r.id] = targets.at(-1).texture;
       for (const m of byRoom[r.id]) m.envMap = env[r.id];
     }
     renderer.toneMapping = tone;
     target.dispose();
     pm.dispose();
-    scene.environment = env.ballroom;
+    scene.environment = env[map.main];
   }
 
   const night = new THREE.Color(1, 1, 1), sunrise = new THREE.Color(1.12, 0.98, 0.86);
   let dark = 0, clock = 0;
   return {
     torch, blankReflections, reflections,
+    /** Gives everything back: phones cannot hold two maps. */
+    dispose() {
+      scene.remove(root);
+      const gone = new Set([file.light, windowMat.map, dawnMat.map]);
+      root.traverse((o) => {
+        o.geometry?.dispose();
+        o.shadow?.map?.dispose();
+        for (const m of [].concat(o.material ?? [])) {
+          for (const k in m) if (m[k]?.isTexture && k !== 'envMap') gone.add(m[k]);
+          m.dispose();
+        }
+      });
+      for (const t of gone) t.dispose();
+      for (const t of targets) t.dispose();
+    },
     get late() { return dawnMat.opacity; },
     get lit() { return 1 - dark; },
     cull(p) {

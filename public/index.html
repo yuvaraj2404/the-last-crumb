@@ -70,14 +70,14 @@
     <p id="wait" class="small"></p>
     <button id="leave" class="plain">Leave room</button>
   </section>
-  <section class="howto" aria-label="How to play">
-    <h3>The plan</h3>
-    <ol>
-      <li><b>Walk</b> and you look like any other rat. Running or dragging gives you away.</li>
-      <li><b>Drag</b> the loot to either rat hole. Heavy ones need friends.</li>
-      <li><b>Find golden crumbs</b> for power-ups. Stand by the cage to free a friend.</li>
-      <li><b>Take the cake.</b> Rush it and it topples.</li>
-    </ol>
+  <section class="howto" aria-label="Tonight's plan">
+    <h3>Where</h3>
+    <div id="maps" role="radiogroup" aria-label="Map"></div>
+    <p id="maphint" class="small"></p>
+    <h3>What</h3>
+    <div id="modes" role="radiogroup" aria-label="Game"></div>
+    <h4 id="modename"></h4>
+    <ul id="modeplan"></ul>
     <p class="keys"><span><kbd>Mouse</kbd> look</span> <span><kbd>WASD</kbd> move</span> <span><kbd>Shift</kbd> run</span> <span><kbd>E</kbd> grab</span> <span><kbd>F</kbd> power-up</span> <span><kbd>Q</kbd> squeak</span></p>
   </section>
 </main>
@@ -87,6 +87,7 @@
   <div id="markers"></div>
   <ul id="loot" aria-label="Loot"></ul>
   <div id="clock"><span id="time">5:00</span><i><b></b></i></div>
+  <div id="goal" hidden><span></span><i><b></b></i></div>
   <div id="toasts" aria-live="polite"></div>
   <div id="alert" role="status"></div>
   <div id="caged" hidden><h3>Caged!</h3><p></p><i><b></b></i></div>
@@ -115,6 +116,7 @@
   </section>
 </main>
 
+<div id="loading" role="status" hidden><i></i><span></span></div>
 <div id="net" role="status" hidden></div>
 <dialog id="pause" aria-labelledby="pausetitle">
   <h2 id="pausetitle">The night goes on</h2>

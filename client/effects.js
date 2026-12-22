@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { WINDOWS, ROOMS, WALL_H } from '../shared/config.js';
 
 /** A soft round picture: a plain glow, or a lumpy puff of smoke. */
 function soft(lumpy) {
@@ -46,24 +45,26 @@ export function createEffects(scene, phone) {
   scene.add(dust);
 
   // ---------- light through the windows: cold and faint at night, warm at sunrise ----------
-  const pos = [], uv = [], index = [];
-  for (const [x, z, deg] of WINDOWS) {
-    const a = (deg * Math.PI) / 180, room = ROOMS.find((r) => x + Math.sin(a) > r.x0 && x + Math.sin(a) < r.x1 && z + Math.cos(a) > r.z0 && z + Math.cos(a) < r.z1);
-    if (!room) continue;
-    const deep = Math.min(5.2, (Math.abs(Math.sin(a)) > 0.5 ? room.x1 - room.x0 : room.z1 - room.z0) - 0.5);
-    for (let k = -2; k <= 2; k++) {
-      const n = pos.length / 3, side = k * 0.4;
-      for (const [out, y] of [[0.12, 2.4], [0.12, 5.4], [deep, 0.02], [deep, 2.2]]) {
-        const u = side * (1 + (out / deep) * 0.5);
-        pos.push(x + Math.cos(a) * u + Math.sin(a) * out, Math.min(y, WALL_H), z - Math.sin(a) * u + Math.cos(a) * out);
+  function beamsOf(map) {
+    const pos = [], uv = [], index = [];
+    for (const [x, z, deg] of map.windows) {
+      const a = (deg * Math.PI) / 180, room = map.roomAt({ x: x + Math.sin(a), z: z + Math.cos(a) });
+      if (!room) continue;
+      const deep = Math.min(5.2, (Math.abs(Math.sin(a)) > 0.5 ? room.x1 - room.x0 : room.z1 - room.z0) - 0.5);
+      for (let k = -2; k <= 2; k++) {
+        const n = pos.length / 3, side = k * 0.4;
+        for (const [out, y] of [[0.12, 2.4], [0.12, 5.4], [deep, 0.02], [deep, 2.2]]) {
+          const u = side * (1 + (out / deep) * 0.5);
+          pos.push(x + Math.cos(a) * u + Math.sin(a) * out, Math.min(y, map.height), z - Math.sin(a) * u + Math.cos(a) * out);
+        }
+        uv.push(0, 0, 0, 1, 1, 0, 1, 1);
+        index.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
       }
-      uv.push(0, 0, 0, 1, 1, 0, 1, 1);
-      index.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
     }
+    return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)).setIndex(index);
   }
-  const beams = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)).setIndex(index);
   const beamColor = { value: new THREE.Color() }, night = new THREE.Color(0.35, 0.5, 1).multiplyScalar(0.014), dawn = new THREE.Color(1, 0.62, 0.3).multiplyScalar(0.17);
-  const shafts = new THREE.Mesh(beams, new THREE.ShaderMaterial({
+  const shafts = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
     uniforms: { uColor: beamColor }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 vUv; varying float vNear; void main() { vUv = uv; vec4 v = modelViewMatrix * vec4(position, 1.0); vNear = length(v.xyz); gl_Position = projectionMatrix * v; }',
     fragmentShader: `uniform vec3 uColor; varying vec2 vUv; varying float vNear;
@@ -99,6 +100,10 @@ export function createEffects(scene, phone) {
   let next = 0, light = 1;
 
   return {
+    setMap(map) {
+      shafts.geometry.dispose();
+      shafts.geometry = beamsOf(map);
+    },
     unseen: [dust, beam], // too faint to be worth drawing in the floor mirror
     /** strong: 0 = off. */
     beam(from, to, strong) {

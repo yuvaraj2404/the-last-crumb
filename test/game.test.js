@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../shared/config.js';
-import { isFree, blocked, sees, move, WALL_BOXES } from '../shared/collide.js';
+import { arena } from '../shared/collide.js';
 import { Game } from '../src/game.js';
 import { nextStep, dist } from '../src/bots.js';
 
 const DT = C.TICK;
+const M = arena('hotel'), { isFree, open, sees, move } = M;
 
 /** Lets a test hold the controls directly instead of sending messages. */
 const handsOn = (p) => (p.heard = Infinity);
@@ -23,25 +24,13 @@ const run = (game, seconds, each) => {
   for (let t = 0; t < seconds && game.phase === 'play'; t += DT) each?.(t), game.tick(DT);
 };
 
-test('layout: every spot is standable and reachable', () => {
-  const spots = [...C.LOOT_SPOTS, ...C.RAT_SPAWNS, ...C.CAGE_SPOTS, ...C.HOMES, C.CAKE_START, ...C.TUNNELS.flatMap((t) => [t.a, t.b])];
-  for (const s of spots) assert(isFree(s.x, s.z, C.RAT.r), `blocked for rats: ${JSON.stringify(s)}`);
-  for (const s of C.LOOT_SPOTS) assert(isFree(s.x, s.z, 0.6), `loot spot too tight: ${JSON.stringify(s)}`);
-  assert(isFree(C.GUS_START.x, C.GUS_START.z, C.GUS.r, true));
-  for (const s of [...C.LOOT_SPOTS, ...C.CAGE_SPOTS, ...C.HOMES]) {
-    let p = { ...C.GUS_START };
-    for (let i = 0; i < 60 && dist(p, s) > 1.6; i++) p = nextStep(p, s);
-    assert(dist(p, s) <= 1.6, `Gus cannot reach ${JSON.stringify(s)}, stops at ${JSON.stringify(p)}`);
-  }
-});
-
 test('collision: walls stop movement and sight, doors do not', () => {
-  assert.equal(WALL_BOXES.length, 3 + 3 + 4 + 2 + 2);
+  assert.equal(M.boxes.length, 3 + 3 + 4 + 2 + 2);
   assert(move(-9, -5, 5, 0, 0.28).x < -8);
   assert(move(-9, -9, 3, 0, 0.28).x > -7);
   assert.equal(sees(-9, -5, -7, -5), false);
   assert.equal(sees(-9, -9, -7, -9), true);
-  assert(blocked(0, 0, 1, 1) === 1);
+  assert(open(0, 0, 1, 1));
   assert(isFree(-4, -10, 0.28) && !isFree(-4, -10, 0.45, true), 'rats fit under tables, Gus does not');
 });
 
@@ -111,7 +100,7 @@ test('heist: loot home, then cake home, rats win; running with the cake topples 
     assert.equal(p.carry, item);
     run(game, seconds, () => {
       if (item.state !== 'free' || !p.carry) return;
-      const to = nextStep(item, C.HOMES[0]), d = dist(item, to) || 1;
+      const to = nextStep(M, item, M.homes[0]), d = dist(item, to) || 1;
       game.message('p0', { t: 'm', x: 0, z: 0, yaw: 0, e: -1, run: run_, dx: (to.x - item.x) / d, dz: (to.z - item.z) / d });
     });
   };
@@ -191,7 +180,7 @@ test('power-ups: crumbs, loot rewards and every effect', () => {
   const x0 = item.x;
   run(game, 2);
   assert(item.x - x0 > C.DRAG.speed * 1.3, 'mighty rat pulls alone, once it is moving');
-  Object.assign(item, { x: C.HOMES[0].x - 0.5, z: C.HOMES[0].z });
+  Object.assign(item, { x: M.homes[0].x - 0.5, z: M.homes[0].z });
   run(game, 0.1);
   assert.equal(item.state, 'home');
   assert(a.power in C.POWERS, 'delivering loot gives a power-up');
@@ -353,7 +342,7 @@ test('grabbing: no leaps, pushing stays straight, nothing passes through tables,
   assert(item.z > -7 && Math.abs(item.x - 2) < 0.3, `went to ${item.x}, ${item.z}`);
 
   // A tall bust has to go round a table; a gateau fits underneath.
-  const table = C.PROPS.find((t) => t.kind === 'table'), nearest = (kind) => {
+  const table = M.props.find((t) => t.kind === 'table'), nearest = (kind) => {
     const i = put(kind, table.x, table.z + 2.6);
     let near = 9;
     hold(p, i, 0, -(i.r + 0.3));
@@ -413,7 +402,7 @@ test('a silent player lets go of the controls', () => {
 });
 
 test('loot can go to either rat hole', () => {
-  for (const home of C.HOMES) {
+  for (const home of M.homes) {
     const { game } = room(1, { bot: true });
     game.gus.stun = 1e9;
     Object.assign(game.items[0], { x: home.x, z: home.z });

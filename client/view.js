@@ -3,12 +3,12 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { LOOT, POWERS, PROPS, BOUNDS, CAKE_START, F } from '../shared/config.js';
-import { WALL_BOXES, blocked } from '../shared/collide.js';
-import { createWorld, shine } from './world.js';
-import { Rat, Gus, buildCage, buildHandBroom, fur } from './chars.js';
+import { LOOT, POWERS, F } from '../shared/config.js';
+import { blocked } from '../shared/collide.js';
+import { createWorld, shine, blank } from './world.js';
+import { Rat, Gus, buildCage, buildHat, buildHandBroom, fur } from './chars.js';
 import { buildLoot, buildCrumb } from './loot.js';
-import { freeCopies, prepare } from './assets.js';
+import { A, freeCopies, prepare } from './assets.js';
 import { createDebris } from './debris.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { createEffects, LENS } from './effects.js';
@@ -32,9 +32,8 @@ export async function createView(canvas, phone, play, portraits) {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.06, 80);
   scene.background = new THREE.Color(0x2c2017);
-  const world = createWorld(scene, renderer, portraits);
-  world.blankReflections();
-  const debris = createDebris(scene, play), effects = createEffects(scene, phone);
+  const effects = createEffects(scene, phone);
+  let map = null, world = null, debris = null;
 
   // ---------- picture quality ----------
   let ratio = Math.min(devicePixelRatio, 1.5), composer = null, lensPass = null, mirror = null;
@@ -92,6 +91,12 @@ export async function createView(canvas, phone, play, portraits) {
   for (const o of [hand, ...effects.unseen]) o.traverse((m) => m.layers.set(1));
   gus.group.visible = cage.visible = false;
 
+  // The crown of King Rat, floating where nobody wears it.
+  const crown = new THREE.Group().add(buildHat('crown'));
+  crown.scale.setScalar(1.6);
+  crown.visible = false;
+  scene.add(crown);
+
   const ringGeo = new THREE.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd272, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
 
@@ -147,8 +152,8 @@ export async function createView(canvas, phone, play, portraits) {
   const puddle = new THREE.Mesh(P, new THREE.MeshPhysicalMaterial({ color: 0xe3b30f, roughness: 0.22, transparent: true, opacity: 0.86, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide }));
   const showPuddles = pooled(puddles, () => puddle.clone());
 
-  // Get every material ready side by side, then draw everything once, off screen, so the first look into a room never stutters.
-  {
+  /** Gets every material ready side by side, then draws everything once, off screen, so the first look into a room never stutters. */
+  async function warmUp(file) {
     const seen = [], rat = new Rat(0);
     rat.wear('top');
     rat.group.traverse((o) => (o.visible = true));
@@ -173,11 +178,11 @@ export async function createView(canvas, phone, play, portraits) {
     scene.remove(rat.group);
     rat.dispose();
     tiny.dispose();
-    freeCopies(renderer);
+    freeCopies(renderer, [...Object.values(A).map((f) => f.scene), file.scene]);
   }
 
   // ---------- floor mirror: the scene once more, seen from under the floor ----------
-  const below = new THREE.PerspectiveCamera(), ahead = new THREE.Vector3(), cut = new THREE.Plane(), slab = new THREE.Vector4(), corner = new THREE.Vector4(), blank = shine.uMirror.value;
+  const below = new THREE.PerspectiveCamera(), ahead = new THREE.Vector3(), cut = new THREE.Plane(), slab = new THREE.Vector4(), corner = new THREE.Vector4();
   function reflect() {
     const m = camera.matrixWorld.elements;
     below.position.set(m[12], -m[13], m[14]);
@@ -214,7 +219,27 @@ export async function createView(canvas, phone, play, portraits) {
   const cam = { dist: 2.2, x: 0, z: 0, under: 0, bulk: 0, up: 0.4, eye: 3.1, roll: 0 };
 
   return {
-    renderer, camera, gus, burst, world, debris, puff: effects.puff,
+    renderer, camera, gus, burst, puff: effects.puff,
+    get world() { return world; },
+    get debris() { return debris; },
+    get ready() { return !!map; },
+
+    /** Swaps the building. next = arena, file = its model and stored light. */
+    async setMap(next, file) {
+      this.round(null);
+      map = null; // nothing is drawn until the new one is ready
+      debris?.dispose();
+      world?.dispose();
+      shine.uMirrorOn.value = 0;
+      shine.uMirror.value = blank;
+      world = createWorld(scene, renderer, portraits, next, file);
+      world.blankReflections();
+      debris = createDebris(scene, play, next);
+      effects.setMap(next);
+      await warmUp(file);
+      map = next;
+      this.round(null);
+    },
 
     round(info) {
       for (const i of items) scene.remove(i.group);
@@ -226,7 +251,7 @@ export async function createView(canvas, phone, play, portraits) {
         group.add(model, ring);
         scene.add(group);
         ring.visible = false;
-        if (!info) group.position.set(CAKE_START.x, 0, CAKE_START.z);
+        if (!info && map) group.position.set(map.cake.x, 0, map.cake.z);
         items.push({ group, model, ring, r: LOOT[kind].r, sway: 0, tip: 0, lift: 0, jolt: 0 });
       }
       for (const [id, r] of rats) scene.remove(r.group), r.dispose(), rats.delete(id);
@@ -237,7 +262,8 @@ export async function createView(canvas, phone, play, portraits) {
       trauma = 0;
       showCrumbs(0);
       showPuddles(0);
-      debris.reset();
+      crown.visible = false;
+      debris?.reset();
     },
 
     /** list = [{ eid, x, z, yaw, flags, hat }]. onStep(rat) fires when a running rat's claws hit the floor. */
@@ -313,6 +339,14 @@ export async function createView(canvas, phone, play, portraits) {
       });
     },
 
+    /** at = [x, z] while the crown lies on the floor, null otherwise. */
+    crown(at) {
+      crown.visible = !!at;
+      if (!at) return;
+      crown.position.set(at[0], 0.45 + Math.sin(clock * 2.4) * 0.08, at[1]);
+      crown.rotation.y = clock * 1.3;
+    },
+
     ground(list, butter) {
       showCrumbs(list.length).forEach((o, i) => {
         if (!o.visible) return;
@@ -328,15 +362,15 @@ export async function createView(canvas, phone, play, portraits) {
       cam.x += (p.x - cam.x) * ease(18);
       cam.z += (p.z - cam.z) * ease(18);
       const inside = (s) => (s.r ? Math.hypot(p.x - s.x, p.z - s.z) < s.r + 0.25 : Math.abs(p.x - s.x) < s.w / 2 + 0.25 && Math.abs(p.z - s.z) < s.d / 2 + 0.25);
-      cam.under += ((PROPS.some((s) => s.low && inside(s)) ? 1 : 0) - cam.under) * ease(7);
+      cam.under += ((map.props.some((s) => s.low && inside(s)) ? 1 : 0) - cam.under) * ease(7);
       cam.bulk += (bulk - cam.bulk) * ease(4);
       const tilt = Math.max(-1, Math.min(0.3, pitch)), flat = Math.cos(tilt), want = (2.2 + cam.bulk) * (1 - cam.under) + 1.4 * cam.under; // step back to see past what you are dragging
-      const solids = [...WALL_BOXES, ...PROPS.filter((s) => !inside(s))];
+      const solids = [...map.boxes, ...map.props.filter((s) => !inside(s))];
       /** How much of the way back is free, looking `side` radians off the line. */
       const room = (side) => {
         const bx = -Math.sin(yaw + side) * flat * want, bz = -Math.cos(yaw + side) * flat * want;
         let t = blocked(cam.x, cam.z, cam.x + bx, cam.z + bz, solids, 0.2);
-        for (const [o, d, lo, hi] of [[cam.x, bx, BOUNDS.x0, BOUNDS.x1], [cam.z, bz, BOUNDS.z0, BOUNDS.z1]]) {
+        for (const [o, d, lo, hi] of [[cam.x, bx, map.bounds.x0, map.bounds.x1], [cam.z, bz, map.bounds.z0, map.bounds.z1]]) {
           if (d > 0.001) t = Math.min(t, (hi - 0.45 - o) / d); // clear of the curtains
           if (d < -0.001) t = Math.min(t, (lo + 0.45 - o) / d);
         }
@@ -373,8 +407,9 @@ export async function createView(canvas, phone, play, portraits) {
     tour(dt) {
       clock += dt;
       const a = 0.6 + clock * 0.045, wide = innerWidth > 900 ? 1.25 : 0;
-      camera.position.set(2 + Math.sin(a) * 4.3, 1.15, -5 + Math.cos(a) * 4.3);
-      camera.lookAt(2 - Math.cos(a) * wide, 1.4, -5 + Math.sin(a) * wide);
+      const { x, z } = map.cake;
+      camera.position.set(x + Math.sin(a) * 4.3, 1.15, z + Math.cos(a) * 4.3);
+      camera.lookAt(x - Math.cos(a) * wide, 1.4, z + Math.sin(a) * wide);
       hand.visible = false;
       this.lens(60);
     },

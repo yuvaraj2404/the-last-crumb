@@ -1,12 +1,13 @@
-import { PROPS, BOUNDS, RAT, GUS, MUSCLE, DRAG, CAGE, HOMES, TUNNELS, TUNNEL_RANGE, LOOT, HATS, NPC_COUNT, WHISTLE, POWERS, F } from '../shared/config.js';
-import { move, blocked, WALL_BOXES } from '../shared/collide.js';
+import { RAT, GUS, MUSCLE, DRAG, CAGE, TUNNEL_RANGE, LOOT, HATS, NPC_COUNT, WHISTLE, POWERS, GAMES, F } from '../shared/config.js';
+import { MAPS } from '../shared/maps.js';
+import { arena, blocked } from '../shared/collide.js';
 import { makeNpc, stepNpc, randomSpot } from '../src/bots.js';
 import { connect, session } from './net.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createView } from './view.js';
 import { setDetail } from './kit.js';
-import { loadAssets } from './assets.js';
+import { loadAssets, loadMap } from './assets.js';
 import { createHud, makeIcons, $ } from './hud.js';
 
 const phone = matchMedia('(pointer: coarse)').matches;
@@ -21,17 +22,25 @@ const mix = (a, b, t) => a + (b - a) * t;
 const mixAngle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
 if (phone) setDetail(0.6);
+const invited = /^#[A-Za-z]{4}$/.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
+let map = null, firstFile;
 try {
-  await loadAssets((p) => ($('#create').textContent = `Preparing the hotel… ${Math.round(p * 100)}%`), phone);
+  // A guest fetches the map of the room at once, everybody else the one they played last.
+  const id = (invited && (await fetch(`/ws/${invited}`).then((r) => r.json()).catch(() => null))?.map) || saved('map');
+  map = arena(id);
+  const done = [0, 0], show = (i) => (p) => ((done[i] = p), ($('#create').textContent = `Preparing the place… ${Math.round((done[0] * 0.25 + done[1] * 0.75) * 100)}%`));
+  [, firstFile] = await Promise.all([loadAssets(show(0), phone), loadMap(map.id, show(1), phone)]);
 } catch (e) {
   // The apps have no reload button, so offer one here.
-  $('#error').textContent = 'The hotel could not load. Check your connection.';
+  $('#error').textContent = 'The place could not load. Check your connection.';
   Object.assign($('#create'), { type: 'button', textContent: 'Try again', disabled: false, onclick: () => location.reload() });
   throw e;
 }
 $('#create').textContent = 'Lighting the candles…';
 const icons = await makeIcons();
 const audio = createAudio(), view = await createView($('#game'), phone, (...a) => screen === 'game' && audio.play(...a), icons.portraits), hud = createHud(icons);
+await view.setMap(map, firstFile);
+firstFile = null;
 const input = createInput({ onAction: act, onSqueak: () => net?.send({ t: 'sq' }), onPower: usePower });
 
 let net = null, code = null, myId = null, lobby = null, round = null, screen = 'home';
@@ -73,8 +82,7 @@ for (const h of HATS) {
 $('#name').value ||= saved('name') ?? '';
 $('#create').textContent = 'Open a room';
 for (const id of ['#create', '#join']) $(id).disabled = false;
-const invited = location.hash.slice(1).toUpperCase();
-if (/^[A-Z]{4}$/.test(invited)) {
+if (invited) {
   $('#code').value = invited;
   $('#create').textContent = `Join room ${invited}`;
 }
@@ -86,7 +94,7 @@ function enter(room) {
   saved('name', name);
   code = room;
   net?.close();
-  net = connect(room, { name, hat }, onMessage, onStatus);
+  net = connect(room, { name, hat, map: map.id }, onMessage, onStatus);
   session.setItem('room', room);
 }
 const typed = () => $('#code').value.trim().toUpperCase();
@@ -122,6 +130,21 @@ $('#invite').onclick = async () => {
 };
 for (const b of document.querySelectorAll('[data-bot]')) b.onclick = () => net.send({ t: 'opt', bot: b.dataset.bot === 'true' });
 for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => net.send({ t: 'opt', level: b.dataset.level });
+for (const id in MAPS) {
+  const b = document.createElement('button');
+  Object.assign(b, { type: 'button', onclick: () => net.send({ t: 'opt', map: id }) });
+  b.dataset.map = id;
+  b.setAttribute('role', 'radio');
+  b.innerHTML = `<img alt="" src="/icons/map-${id}.jpg"><span>${MAPS[id].name}</span>`;
+  $('#maps').append(b);
+}
+for (const id in GAMES) {
+  const b = document.createElement('button');
+  Object.assign(b, { type: 'button', textContent: GAMES[id].name, onclick: () => net.send({ t: 'opt', mode: id }) });
+  b.dataset.mode = id;
+  b.setAttribute('role', 'radio');
+  $('#modes').append(b);
+}
 $('#start').onclick = $('#again').onclick = () => (audio.unlock(), net.send({ t: 'start' }));
 $('#lobby').onclick = () => show('room');
 // ---------- pause, sleep and lost pictures ----------
@@ -186,6 +209,17 @@ function drawLobby() {
     b.setAttribute('aria-checked', lobby.level === b.dataset.level);
     b.disabled = !host;
   }
+  for (const [key, attr] of [['map', 'data-map'], ['mode', 'data-mode']]) for (const b of document.querySelectorAll(`[${attr}]`)) {
+    b.setAttribute('aria-checked', lobby[key] === b.getAttribute(attr));
+    b.disabled = !host;
+  }
+  $('#maphint').textContent = MAPS[lobby.map].hint + '.';
+  $('#modename').textContent = GAMES[lobby.mode].name;
+  $('#modeplan').replaceChildren(...GAMES[lobby.mode].plan.map((line) => {
+    const li = document.createElement('li'), [head, ...rest] = line.split(': ');
+    li.append(Object.assign(document.createElement('b'), { textContent: head + '. ' }), rest.join(': '));
+    return li;
+  }));
   $('#level').hidden = !bot;
   $('#optnote').textContent = few ? 'With one or two of you, the bot plays Gus.' : '';
   for (const id of ['#start', '#again']) $(id).hidden = !host;
@@ -194,16 +228,20 @@ function drawLobby() {
 }
 
 function drawEnd(m) {
-  const mine = (m.winner === 'gus') === (round?.role === 'gus');
-  $('#end h2').textContent = m.winner === 'rats' ? 'The Crumbs got the cake' : 'Gus wins';
-  $('#endwhy').textContent = m.why === 'cake' ? `With ${m.left} seconds of night left.` : m.why === 'caged' ? 'Every last rat is in the cage.' : 'The sun came up and the walls are sealed.';
+  const mine = m.won, family = round?.team === m.team ? 'Your family wins' : 'The other family wins';
+  $('#end h2').textContent = m.winner === 'gus' ? 'Gus wins' : { cake: 'The Crumbs got the cake', feast: 'The larder is full', hide: 'The Crumbs survived', crown: `${m.champion} is King Rat`, rivals: round?.role === 'gus' ? 'The rats win' : family }[m.why];
+  $('#endwhy').textContent = {
+    cake: `With ${m.left} seconds of night left.`, feast: `With ${m.left} seconds of night left.`, crown: 'Long live the king.', rivals: 'That is enough loot for one night.',
+    hide: m.winner === 'rats' ? 'The sun is up and somebody is still free.' : 'Nobody was left when the sun came up.', caged: 'Every last rat is in the cage.', sunrise: 'The sun came up and the walls are sealed.',
+  }[m.why];
   const title = (s) =>
     s.role === 'gus' ? ['Gus', `${s.catches} caught`]
-      : [[s.delivered, 'Master thief', `${s.delivered} hauled home`], [s.rescues * 1.1, 'Jail breaker', `${s.rescues} freed`], [s.caught * 0.8, 'Regular guest of the cage', `caught ${s.caught} times`]]
+      : [[m.mode === 'crown' && s.held / 8, 'Royal highness', `wore the crown for ${s.held} seconds`], [s.delivered, 'Master thief', `${s.delivered} hauled home`], [s.rescues * 1.1, 'Jail breaker', `${s.rescues} freed`], [s.caught * 0.8, 'Regular guest of the cage', `caught ${s.caught} times`]]
           .sort((a, b) => b[0] - a[0]).filter((t) => t[0] > 0).map((t) => t.slice(1))[0] ?? ['Innocent bystander', 'saw nothing'];
   $('#awards').replaceChildren(...m.stats.map((s) => {
     const li = document.createElement('li'), b = document.createElement('b'), span = document.createElement('span');
     b.textContent = s.name;
+    if (s.won) b.className = 'won';
     span.textContent = title(s).join(', ');
     li.append(b, span);
     return li;
@@ -225,6 +263,7 @@ function onStatus(s) {
 function onMessage(m) {
   if (m.t === 'welcome') {
     myId = m.id;
+    if (fetching) net.send({ t: 'busy', v: true });
     history.replaceState(null, '', '#' + code);
     if (screen === 'home') show('room');
   } else if (m.t === 'full') {
@@ -232,8 +271,12 @@ function onMessage(m) {
     show('home');
   } else if (m.t === 'lobby') {
     lobby = m;
+    saved('map', m.map);
     drawLobby();
+    if (m.phase !== 'play') useMap(m.map);
     if (m.phase === 'lobby' && screen === 'game') show('room');
+  } else if (m.t === 'wait') {
+    for (const id of ['#wait', '#endwait']) $(id).textContent = `Starting when the place has loaded for ${m.names.join(', ')}.`;
   } else if (m.t === 'round') onRound(m);
   else if (m.t === 's') onSnap(m);
   else if (m.t === 'fix') {
@@ -253,12 +296,41 @@ function onMessage(m) {
   }
 }
 
+let fetching = false, wanted = map.id;
+/** Swaps the building. The newest wish wins when somebody clicks through the maps. */
+async function useMap(id) {
+  wanted = id;
+  if (fetching || (id === map.id && view.ready)) return;
+  fetching = true;
+  net?.send({ t: 'busy', v: true });
+  $('#loading').hidden = false;
+  for (let tries = 0; wanted !== map.id || !view.ready; ) {
+    const now = wanted, name = MAPS[now].name;
+    try {
+      const file = await loadMap(now, (p) => ($('#loading span').textContent = `${name} ${Math.round(p * 100)}%`), phone);
+      if (now !== wanted) continue;
+      $('#loading span').textContent = 'Lighting the candles…';
+      map = arena(now);
+      await view.setMap(map, file);
+      settle();
+    } catch (e) {
+      console.error(e);
+      if (++tries > 3) return void ($('#loading span').textContent = 'This place could not load. Check your connection and reload.');
+      await new Promise((go) => setTimeout(go, tries * 2000));
+    }
+  }
+  fetching = false;
+  $('#loading').hidden = true;
+  net?.send({ t: 'busy', v: false });
+  if (screen === 'game' && round) startView();
+}
+
 /** The direction with the most open floor in front and room for the camera behind. */
 function openView(x, z) {
-  const solids = [...WALL_BOXES, ...PROPS], free = (a, far) => {
+  const solids = [...map.boxes, ...map.props], { bounds } = map, free = (a, far) => {
     const dx = Math.sin(a) * far, dz = Math.cos(a) * far;
     let t = blocked(x, z, x + dx, z + dz, solids, 0.25);
-    for (const [o, d, lo, hi] of [[x, dx, BOUNDS.x0, BOUNDS.x1], [z, dz, BOUNDS.z0, BOUNDS.z1]]) if (Math.abs(d) > 0.001) t = Math.min(t, ((d > 0 ? hi - 0.45 : lo + 0.45) - o) / d);
+    for (const [o, d, lo, hi] of [[x, dx, bounds.x0, bounds.x1], [z, dz, bounds.z0, bounds.z1]]) if (Math.abs(d) > 0.001) t = Math.min(t, ((d > 0 ? hi - 0.45 : lo + 0.45) - o) / d);
     return Math.max(0, t);
   };
   let best = 0, score = -1;
@@ -278,16 +350,23 @@ function onRound(m) {
   snaps = [];
   offset = null;
   lastSnap = 0;
-  input.yaw = m.role === 'gus' ? m.yaw : openView(m.x, m.z);
-  if (m.role !== 'gus') me.yaw = input.yaw;
-  input.pitch = m.role === 'gus' ? -0.4 : -0.2;
-  view.round(m);
+  if (m.map !== map.id || !view.ready) useMap(m.map);
+  else startView();
   hud.reset(m);
   $('#squeak').textContent = m.role === 'gus' ? 'Shout' : 'Squeak';
   show('game');
   const twist = hud.twistNote(m.twist);
-  if (m.role === 'gus') hud.card('You are Gus', 'Find the rats that are really players and swing your broom. Hit an ordinary rat and you slip. Your whistle makes ordinary rats freeze.', twist);
-  else hud.card('You are a rat', `Steal ${['three', 'four', 'five'][m.loot.length - 4]} things, then the cake. ${m.gus ? `${m.gus} is Gus and` : 'Gus'} wakes up in 8 seconds.`, twist);
+  const game = GAMES[m.mode];
+  if (m.role === 'gus') hud.card('You are Gus', `${game.gus} Hit an ordinary rat and you slip. Your whistle makes ordinary rats freeze.`, twist);
+  else hud.card(game.name, `${game.rat} ${m.gus ? `${m.gus} is Gus and` : 'Gus'} wakes up in 8 seconds.`, twist);
+}
+/** Everything that needs the building to stand. */
+function startView() {
+  input.yaw = round.role === 'gus' ? round.yaw : openView(me.x, me.z);
+  if (round.role !== 'gus') me.yaw = input.yaw;
+  input.pitch = round.role === 'gus' ? -0.4 : -0.2;
+  me.snap = true;
+  view.round(round);
 }
 
 function onSnap(m) {
@@ -306,8 +385,8 @@ function onSnap(m) {
 
 const KICK = { whack: 0.9, splat: 0.9, slip: 0.7 }; // how hard an event shakes the camera
 const CONFETTI = [0xffd94a, 0xe23b57, 0x3fa9d8, 0x7cc24e, 0xffffff];
-function onEvent({ k, x, z, name, kind, gus, left }) {
-  if (screen !== 'game') return;
+function onEvent({ k, x, z, name, kind, gus, left, hunt }) {
+  if (screen !== 'game' || !view.ready) return;
   const rat = round.role === 'rat';
   audio.play(k === 'squeak' && gus ? 'grumble' : k, x, z);
   if (KICK[k]) view.kick(KICK[k], x, z);
@@ -324,6 +403,12 @@ function onEvent({ k, x, z, name, kind, gus, left }) {
   if (k === 'free') view.burst(x, 1, z, CONFETTI, 16, 2.4, 0.04, true), hud.toast('The cage is open!');
   if (k === 'deliver') view.burst(x, 0.8, z, CONFETTI, 30, 3, 0.04, true), hud.toast(`${LOOT[kind].name} is home`);
   if (k === 'cake') view.burst(x, 2, z, CONFETTI, 50, 4, 0.045, true), hud.alert(rat ? 'Now get the cake!' : 'Guard the cake!', !rat, 2600);
+  if (k === 'squeak' && hunt) {
+    view.burst(x, 0.5, z, [0xffe9a8, 0xffffff], 10, 1.6, 0.02);
+    if (!rat) view.puff(x, 0.4, z, 0xffd98a, 5, 0.7, 0.5);
+  }
+  if (k === 'crown') hud.toast(name === round.friends?.[round.eid]?.name ? 'You are king! Keep running.' : `${name} has the crown.`), view.burst(x, 0.6, z, [0xffd94a, 0xfff2b0], 20, 2.2, 0.03);
+  if (k === 'crownlost') hud.toast('The crown is up for grabs.');
   if (k === 'whistle') hud.alert(rat ? 'Whistle! Freeze!' : 'Watch who moves', rat, (WHISTLE.warn + WHISTLE.hold) * 1000);
 }
 
@@ -406,7 +491,7 @@ function moveMe(dt, flags, stun, now) {
   const k = Math.min(1, push / need);
   me.vx += (tx - me.vx) * k;
   me.vz += (tz - me.vz) * k;
-  const p = move(me.x, me.z, me.vx * dt, me.vz * dt, isGus ? GUS.r : RAT.r, isGus);
+  const p = map.move(me.x, me.z, me.vx * dt, me.vz * dt, isGus ? GUS.r : RAT.r, isGus);
   if (dt > 0) (me.vx = (p.x - me.x) / dt), (me.vz = (p.z - me.z) / dt);
   me.x = p.x;
   me.z = p.z;
@@ -418,9 +503,12 @@ function hint(flags, now) {
   if (round.role === 'gus') return ['Swing', ''];
   if (flags & F.CAGED) return ['Pick', ''];
   if (flags & F.CARRY) return ['Drop', 'Let go'];
+  if (flags & F.FLUNG) return ['Grab', ''];
+  const c = round.mode === 'crown' && latest().m, king = c?.who && c.who !== round.eid && now.rats.find((r) => r.eid === c.who);
+  if (king && dist(me, king) < GAMES.crown.reach) return ['Steal', 'Steal the crown'];
   const i = now.items.findIndex((it, j) => it.state === 1 && dist(me, it) < LOOT[round.loot[j]].r + DRAG.grabRange);
   if (i >= 0) return ['Grab', `Grab the ${LOOT[round.loot[i]].name}`];
-  if (TUNNELS.some((t) => dist(me, t.a) < TUNNEL_RANGE || dist(me, t.b) < TUNNEL_RANGE)) return ['Tunnel', 'Use the tunnel'];
+  if (map.tunnels.some((t) => dist(me, t.a) < TUNNEL_RANGE || dist(me, t.b) < TUNNEL_RANGE)) return ['Tunnel', 'Use the tunnel'];
   return ['Grab', ''];
 }
 
@@ -434,9 +522,10 @@ function play(dt) {
   // characters
   const body = { x: me.x + me.ox, z: me.z + me.oz };
   const step = (r) => audio.play('step', r.x, r.z);
-  if (isGus) view.rats(dt, now.rats, step);
+  const crowned = (r, hat) => (r.flags & F.CROWN ? 'crown' : hat);
+  if (isGus) view.rats(dt, now.rats.map((r) => ({ ...r, hat: crowned(r) })), step);
   else {
-    const list = now.rats.map((r) => ({ ...r, hat: round.friends[r.eid]?.hat }));
+    const list = now.rats.map((r) => ({ ...r, hat: crowned(r, round.friends[r.eid]?.hat) }));
     const mine = list.find((r) => r.eid === round.eid);
     if (mine) Object.assign(mine, body, { yaw: me.yaw });
     view.rats(dt, list, step);
@@ -446,6 +535,7 @@ function play(dt) {
   view.items(dt, now.items, s.tl, s.sp, !isGus);
   view.physics(dt, [...now.rats.filter((r) => !(r.flags & (F.HIDDEN | F.CAGED | F.FLUNG))).map((r) => ({ id: r.eid, ...(r.eid === round.eid ? body : { x: r.x, z: r.z }), r: 0.2 })), { id: 'gus', x: g.x, z: g.z, r: 0.42 }, ...now.items.map((it, i) => ({ id: 'i' + i, x: it.x, z: it.z, r: LOOT[round.loot[i]].r * 0.8, state: it.state })).filter((it) => it.state !== 2)]);
   view.ground(s.c, s.b);
+  view.crown(round.mode === 'crown' && !s.m.who ? [s.m.x, s.m.z] : null);
 
   // camera and light
   if (isGus) view.gusEyes(dt, me, input.yaw, input.pitch, stun > 0, s.g[4]);
@@ -461,6 +551,7 @@ function play(dt) {
   if (s.left !== lastLeft && s.left <= 10) audio.play('tick');
   lastLeft = s.left;
   hud.loot(s.it, round);
+  hud.goal(goalText(s.m), round);
   hud.danger(caged || near > 7 ? 0 : (1 - near / 7) * 0.9);
   const [button, text] = hint(flags, now);
   hud.action(button);
@@ -475,21 +566,47 @@ function play(dt) {
   audio.music(s.ph === 'cake' ? 'cake' : near < (audio.mode === 'chase' ? 9 : 6.5) && !caged ? 'chase' : 'sneak');
 }
 
+/** The line under the clock: how the game stands. */
+function goalText(m) {
+  if (round.mode === 'feast') return [`Larder ${m.points} of ${m.target}`, m.points / m.target];
+  if (round.mode === 'hide') return [`${m.out} of ${m.of} free. Next squeak in ${m.squeak}`, m.out / m.of];
+  if (round.mode === 'rivals') {
+    const [us, them] = round.team === 1 ? [1, 0] : [0, 1];
+    return [round.team === null ? `Families ${m.tally[0]} : ${m.tally[1]}, first to ${m.need}` : `You ${m.tally[us]} : ${m.tally[them]} Rivals, first to ${m.need}`, m.tally[us] / m.need];
+  }
+  if (round.mode === 'crown') {
+    if (!m.held) return [`Best king: ${m.best} of ${m.target} seconds`, m.best / m.target];
+    const mine = m.held.find((h) => h[0] === round.eid)?.[1] ?? 0, best = m.held.filter((h) => h[0] !== round.eid).sort((a, b) => b[1] - a[1])[0];
+    return [`You ${mine} of ${m.target}${best ? `, ${round.friends[best[0]]?.name} ${best[1]}` : ''}`, mine / m.target];
+  }
+  return ['', 0];
+}
+
 function signs(now) {
   const list = [], far = (p) => `${Math.round(dist(me, p))} m`;
   const mine = latest().rat.get(round.eid)?.[4] ?? 0;
-  if (mine & F.CARRY) HOMES.forEach((h, i) => list.push({ id: 'home' + i, x: h.x, y: 2.2, z: h.z, icon: 'mighty', text: 'Home ' + far(h), edge: true }));
+  if (mine & F.CARRY) map.homes.forEach((h, i) => (round.team === null || i === round.team) && list.push({ id: 'home' + i, x: h.x, y: 2.2, z: h.z, icon: 'mighty', text: 'Home ' + far(h), edge: true }));
   else now.items.forEach((it, i) => it.state === 1 && dist(me, it) > 2 && list.push({ id: 'i' + i, x: it.x, y: round.loot[i] === 'cake' ? 2.6 : 1.2, z: it.z, icon: round.loot[i], text: far(it), edge: true }));
+  const c = round.mode === 'crown' && latest().m;
+  if (c && c.who !== round.eid) {
+    const king = c.who ? now.rats.find((r) => r.eid === c.who) : c;
+    if (king) list.push({ id: 'crown', x: king.x, y: 1, z: king.z, icon: 'hat-crown', text: far(king), edge: true });
+  }
   if (now.rats.some((r) => r.flags & F.CAGED) && !(mine & F.CAGED)) list.push({ id: 'cage', ...round.cage, y: 2.4, icon: 'cage', text: 'Help! ' + far(round.cage), edge: true });
   for (const r of now.rats) {
     const f = round.friends[r.eid];
-    if (f && r.eid !== round.eid && !(r.flags & F.HIDDEN)) list.push({ id: 'f' + r.eid, x: r.x, y: 0.62, z: r.z, text: f.name });
+    if (f && r.eid !== round.eid && !(r.flags & F.HIDDEN)) list.push({ id: 'f' + r.eid, x: r.x, y: 0.62, z: r.z, text: f.name, rival: round.team !== null && f.team !== round.team });
   }
   return list;
 }
 
 // Ordinary rats keep the hotel alive behind the menus.
-const extras = Array.from({ length: Math.round(NPC_COUNT * 0.75) }, (_, i) => makeNpc(i + 1, randomSpot({ x0: -3, x1: 7, z0: -10, z1: 1 })));
+let extras = [];
+function settle() {
+  const { x, z } = map.cake;
+  extras = Array.from({ length: Math.round(NPC_COUNT * 0.75) }, (_, i) => makeNpc(i + 1, randomSpot(map, { x0: x - 5, x1: x + 5, z0: z - 5, z1: z + 6 })));
+}
+settle();
 
 let last = performance.now();
 function frame(t) {
@@ -497,14 +614,16 @@ function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000);
   last = t;
   input.poll(dt);
+  if (!view.ready) return; // between two maps
   if (screen === 'game' && snaps.length) play(dt);
   else if (screen !== 'game') {
-    for (const n of extras) stepNpc(n, dt);
+    for (const n of extras) stepNpc(map, n, dt);
     view.rats(dt, extras);
     view.moveGus(dt, { x: 0, z: 0, yaw: 0 }, false);
+    view.crown(null);
     view.physics(dt, extras.map((n) => ({ id: n.eid, x: n.x, z: n.z, r: 0.2 })));
     view.tour(dt);
-    view.world.update(dt, 0.35, 0, { x: 2, z: -5 });
+    view.world.update(dt, 0.35, 0, map.cake);
   }
   view.render(dt);
 }

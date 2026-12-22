@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Game } from './game.js';
 import { TICK } from '../shared/config.js';
+import { MAPS } from '../shared/maps.js';
 import assetlinks from '../android/assetlinks.json';
 
 export default {
@@ -9,7 +10,6 @@ export default {
     // Proves to Android that the app and this site belong together, so the app runs full screen.
     if (path === '/.well-known/assetlinks.json') return Response.json(assetlinks);
     if (!room) return env.ASSETS.fetch(request);
-    if (request.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only', { status: 426 });
     return env.ROOMS.getByName(room).fetch(request);
   },
 };
@@ -30,7 +30,9 @@ export class Room extends DurableObject {
     });
   }
 
-  fetch() {
+  /** A plain request asks which map is being played, so that a guest can fetch the right one at once. */
+  fetch(request) {
+    if (request.headers.get('Upgrade') !== 'websocket') return Response.json({ map: this.game.options.map });
     const [client, server] = Object.values(new WebSocketPair());
     server.accept();
     this.attach(server);
@@ -58,6 +60,7 @@ export class Room extends DurableObject {
         return this.game.leave(pid);
       }
       if (msg.t !== 'join' || typeof msg.pid !== 'string' || !/^[a-z0-9]{8,32}$/.test(msg.pid)) return ws.close(1008, 'bad join');
+      if (!this.game.players.size && Object.hasOwn(MAPS, msg.map)) this.game.options.map = msg.map; // the host brings the map they already have
       const old = this.sockets.get(msg.pid);
       this.sockets.set(msg.pid, ws);
       if (!this.game.join(msg.pid, clean(msg.name, 14) || 'Rat', clean(msg.hat, 12))) {

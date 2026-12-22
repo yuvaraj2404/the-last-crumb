@@ -116,12 +116,20 @@ export function createHud(icons) {
     },
     loot(items, round) {
       items.forEach(([, , , state, carriers], i) => {
-        const need = Math.min(LOOT[round.loot[i]].need, round.rats);
+        const worth = LOOT[round.loot[i]].need, need = Math.min(worth, round.mode === 'rivals' ? Math.ceil(round.rats / 2) : round.rats);
         once('loot' + i, `${state}${carriers}`, () => {
           const li = loot.children[i];
           li.className = state === 2 ? 'home' : state === 0 ? 'locked' : carriers ? 'moving' : '';
-          li.querySelector('small').textContent = state === 2 ? 'Home' : state === 0 ? 'Comes last' : carriers ? `${carriers} of ${need} pulling` : need > 1 ? `Needs ${need} rats` : 'One rat';
+          li.querySelector('small').textContent = state === 2 ? (round.mode === 'feast' ? 'More is coming' : 'Home') : state === 0 ? 'Comes last' : carriers ? `${carriers} of ${need} pulling` : (round.mode === 'feast' ? `Worth ${worth}. ` : '') + (need > 1 ? `Needs ${need} rats` : 'One rat');
         });
+      });
+    },
+    /** How the game stands: [text, 0..1]. */
+    goal([text, share]) {
+      once('goal', text, () => {
+        $('#goal').hidden = !text;
+        $('#goal span').textContent = text;
+        $('#goal b').style.width = `${Math.min(1, share) * 100}%`;
       });
     },
     power(kind) {
@@ -206,6 +214,7 @@ export function createHud(icons) {
           pool.set(m.id, d);
         }
         d.classList.toggle('edge', off);
+        d.classList.toggle('rival', !!m.rival);
         const span = d.lastChild;
         if (span.textContent !== m.text) span.textContent = m.text;
         const x = ((v.x + 1) / 2) * w;

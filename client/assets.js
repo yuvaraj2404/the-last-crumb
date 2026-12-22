@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-export const A = {}; // gus, rat, items, props, hotel, light
+export const A = {}; // gus, rat, items, props
 
 /** Sends every picture to the graphics card, then drops the copies in normal memory. */
-export function freeCopies(renderer) {
+export function freeCopies(renderer, scenes) {
   const all = new Set();
-  for (const file of Object.values(A)) file.scene?.traverse((o) => {
+  for (const scene of scenes) scene.traverse((o) => {
     for (const m of [].concat(o.material ?? [])) for (const k in m) if (m[k]?.isTexture) all.add(m[k]);
   });
   for (const t of all) renderer.initTexture(t);
@@ -33,16 +33,24 @@ function simpleGlass(scene) {
   scene.traverse((o) => o.material?.transparent && (o.material.forceSinglePass = true));
 }
 
-export async function loadAssets(onProgress, phone) {
-  const files = { rat: 'rat.glb', items: 'items.glb', props: 'props.glb', gus: 'gus.glb', hotel: 'hotel.glb', light: 'light.webp' };
-  const got = {}, size = {};
+/** Rats, Gus and the things to steal: the same on every map. */
+export const loadAssets = async (onProgress, phone) => void Object.assign(A, await fetchAll({ rat: 'rat.glb', items: 'items.glb', props: 'props.glb', gus: 'gus.glb' }, onProgress, phone));
+
+/** One map: { scene, light }. */
+export async function loadMap(id, onProgress, phone) {
+  const got = await fetchAll({ place: `${id}.glb`, light: id === 'hotel' ? 'light.webp' : `${id}-light.webp` }, onProgress, phone);
+  return { scene: got.place.scene, light: got.light };
+}
+
+async function fetchAll(files, onProgress, phone) {
+  const got = {}, size = {}, out = {};
   const report = () => {
     const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
     if (Object.keys(size).length === Object.keys(files).length) onProgress(Math.min(1, sum(got) / sum(size)));
   };
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   await Promise.all(Object.entries(files).map(async ([key, file]) => {
-    const url = `/models/${phone && file !== 'light.webp' ? 'phone/' : ''}${file}`;
+    const url = `/models/${phone && file.endsWith('.glb') ? 'phone/' : ''}${file}`;
     let r;
     for (let tries = 0; !r?.ok; tries++) { // weak signal, or an update still reaching this part of the world
       if (tries) await new Promise((go) => setTimeout(go, tries * 1500));
@@ -65,10 +73,11 @@ export async function loadAssets(onProgress, phone) {
       t.flipY = false;
       t.channel = 1;
       t.needsUpdate = true;
-      A.light = t;
-    } else A[key] = await loader.parseAsync(await blob.arrayBuffer(), '');
+      out.light = t;
+    } else out[key] = await loader.parseAsync(await blob.arrayBuffer(), '');
   }));
-  for (const file of Object.values(A)) if (file.scene) simpleGlass(file.scene);
+  for (const file of Object.values(out)) if (file.scene) simpleGlass(file.scene);
+  return out;
 }
 
 /** Prepares every material side by side. Gives up waiting after a while: they then finish on first use. */
