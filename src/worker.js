@@ -52,8 +52,10 @@ export class Room extends DurableObject {
       }
       if (!msg || typeof msg !== 'object') return;
       if (pid) {
-        if (this.sockets.get(pid) === ws) this.game.message(pid, msg);
-        return;
+        if (this.sockets.get(pid) !== ws) return;
+        if (msg.t !== 'bye') return this.game.message(pid, msg);
+        this.sockets.delete(pid); // left on purpose, so do not keep the seat
+        return this.game.leave(pid);
       }
       if (msg.t !== 'join' || typeof msg.pid !== 'string' || !/^[a-z0-9]{8,32}$/.test(msg.pid)) return ws.close(1008, 'bad join');
       const old = this.sockets.get(msg.pid);
@@ -71,11 +73,7 @@ export class Room extends DurableObject {
     const drop = () => {
       if (!pid || this.sockets.get(pid) !== ws) return;
       this.sockets.delete(pid);
-      this.game.leave(pid);
-      if (this.sockets.size) return;
-      clearInterval(this.timer);
-      this.timer = null;
-      this.game = this.newGame();
+      this.game.away(pid);
     };
     ws.addEventListener('close', drop);
     ws.addEventListener('error', drop);
@@ -92,6 +90,10 @@ export class Room extends DurableObject {
       } catch (e) {
         console.error(e);
       }
+      if (this.sockets.size || this.game.players.size) return;
+      clearInterval(this.timer);
+      this.timer = null;
+      this.game = this.newGame();
     }, TICK * 1000);
   }
 }

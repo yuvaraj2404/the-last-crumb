@@ -8,6 +8,7 @@ import { WALL_BOXES, blocked } from '../shared/collide.js';
 import { createWorld } from './world.js';
 import { Rat, Gus, buildCage, buildHandBroom, fur } from './chars.js';
 import { buildLoot, buildCrumb } from './loot.js';
+import { freeCopies } from './assets.js';
 import { Kit, cyl, ball } from './kit.js';
 import { createDebris } from './debris.js';
 
@@ -143,6 +144,7 @@ export function createView(canvas, phone, play, portraits) {
     scene.remove(rat.group);
     rat.dispose();
     tiny.dispose();
+    freeCopies(renderer);
   }
 
   let clock = 0;

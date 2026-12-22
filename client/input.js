@@ -12,7 +12,7 @@ export function createInput({ onAction, onSqueak, onPower }) {
 
   const aim = { yaw: 0, pitch: -0.2 }, view = { yaw: 0, pitch: -0.2 }; // where the hand points, and where the camera is
   const input = {
-    mx: 0, my: 0, run: false, touch: false, enabled: false,
+    mx: 0, my: 0, run: false, touch: false, enabled: false, sense: 1,
     get yaw() { return view.yaw; },
     set yaw(v) { aim.yaw = view.yaw = v; },
     get pitch() { return view.pitch; },
@@ -33,8 +33,8 @@ export function createInput({ onAction, onSqueak, onPower }) {
   };
 
   const turn = (dx, dy, k) => {
-    aim.yaw -= dx * k;
-    aim.pitch = Math.max(-1.2, Math.min(1, aim.pitch - dy * k));
+    aim.yaw -= dx * k * input.sense;
+    aim.pitch = Math.max(-1.2, Math.min(1, aim.pitch - dy * k * input.sense));
   };
   const setTouch = () => {
     input.touch = true;

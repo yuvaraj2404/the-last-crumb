@@ -1,5 +1,5 @@
 import {
-  ROUND_TIME, MAX_PLAYERS, NPC_COUNT, RAT, GUS, DRAG, CAGE, SWAY, BODY, FLING, LOOT, HOME, CAKE_START, GUS_START,
+  ROUND_TIME, MAX_PLAYERS, NPC_COUNT, RAT, GUS, DRAG, CAGE, SWAY, BODY, FLING, LOOT, HOMES, GRACE, CAKE_START, GUS_START,
   lootCount, CAGE_SPOTS, TUNNELS, TUNNEL_RANGE, LOOT_SPOTS, RAT_SPAWNS, BOT, POWERS, CRUMBS, WHISTLE, LOCKPICK, TWISTS, F, PUBLIC_FLAGS,
 } from '../shared/config.js';
 import { move, blocked } from '../shared/collide.js';
@@ -29,6 +29,8 @@ export class Game {
     this.gusTurns = new Map();
     this.twist = null;
     this.rounds = 0;
+    this.clock = 0;
+    this.seats = 0;
   }
 
   // ---------- people ----------
@@ -37,21 +39,31 @@ export class Game {
     const old = this.players.get(id);
     if (old) {
       // Same person on a new connection: keep their role and place in the round.
-      Object.assign(old, { name, hat });
-      this.send(id, { t: 'welcome', id });
+      Object.assign(old, { name, hat, awayUntil: null, epoch: old.epoch + 1 });
+      this.send(id, { t: 'welcome', id: old.seat });
       if (this.phase === 'play') this.sendRound();
       this.lobby();
       return true;
     }
     if (this.players.size >= MAX_PLAYERS) return false;
-    this.players.set(id, { id, name, hat, role: null, epoch: 0, flags: 0 });
-    this.send(id, { t: 'welcome', id });
+    // id is the player's secret key; everybody else only ever sees the seat number.
+    const seat = ++this.seats;
+    this.players.set(id, { id, seat, name, hat, role: null, epoch: 0, flags: 0 });
+    this.send(id, { t: 'welcome', id: seat });
     if (this.phase === 'play') {
-      this.spawnRat(this.players.get(id), HOME);
+      this.spawnRat(this.players.get(id), pick(HOMES));
       this.sendRound();
     }
     this.lobby();
     return true;
+  }
+
+  /** Connection lost: keep the seat warm for a while. A bot stands in for an absent Gus. */
+  away(id) {
+    const p = this.players.get(id);
+    if (!p) return;
+    p.awayUntil = this.clock + GRACE;
+    this.lobby();
   }
 
   leave(id) {
@@ -90,8 +102,8 @@ export class Game {
 
   lobby() {
     this.all({
-      t: 'lobby', phase: this.phase, host: this.host(), ...this.options,
-      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, hat: p.hat, score: this.scores.get(p.id) ?? 0 })),
+      t: 'lobby', phase: this.phase, host: this.players.get(this.host())?.seat, ...this.options,
+      players: [...this.players.values()].map((p) => ({ id: p.seat, name: p.name, hat: p.hat, away: !!p.awayUntil, score: this.scores.get(p.id) ?? 0 })),
     });
   }
 
@@ -187,6 +199,7 @@ export class Game {
   // ---------- player input ----------
 
   steer(p, m) {
+    p.heard = this.time;
     p.dx = num(m.dx, 1);
     p.dz = num(m.dz, 1);
     p.run = !!m.run;
@@ -377,12 +390,16 @@ export class Game {
   // ---------- simulation ----------
 
   tick(dt) {
+    this.clock += dt;
+    for (const p of [...this.players.values()]) if (p.awayUntil && this.clock > p.awayUntil) this.leave(p.id);
     if (this.phase !== 'play') return;
     this.time += dt;
     this.left -= dt;
     const g = this.gus, rats = this.rats();
 
     for (const p of this.players.values()) {
+      // No news from a player means hands off, not "keep pulling".
+      if (this.time - (p.heard ?? 0) > 0.6) Object.assign(p, { dx: 0, dz: 0, run: false });
       const speed = p.role === 'gus' ? (g.stun > 0 ? 0 : GUS.speed) : RAT.run * (p.fx.zoom ? POWERS.zoom.speed : 1);
       p.budget = Math.min(4, p.budget + speed * 1.2 * dt); // spare budget absorbs network hiccups
     }
@@ -416,7 +433,7 @@ export class Game {
     g.stun -= dt;
     g.cooldown -= dt;
     g.swing -= dt;
-    if (!g.pid && g.stun <= 0) {
+    if ((!g.pid || this.players.get(g.pid).awayUntil) && g.stun <= 0) {
       const places = [...this.items.filter((i) => i.state === 'free'), ...(rats.some((r) => r.state === 'caged') ? [this.cage] : [])];
       const level = BOT[this.options.level];
       const eyes = this.twist === 'blackout' ? { ...level, sight: level.sight * 0.6 } : level;
@@ -495,8 +512,9 @@ export class Game {
         p.yaw = Math.atan2(item.x - at.x, item.z - at.z);
       }
       if (cake) this.swayCake(item, (item.vx - v0x) / dt, (item.vz - v0z) / dt, rush, dt);
-      if (item.state === 'free' && dist(item, HOME) < HOME.r + item.r * 0.4) {
-        this.deliver(item);
+      const home = item.state === 'free' && HOMES.find((h) => dist(item, h) < h.r + item.r * 0.4);
+      if (home) {
+        this.deliver(item, home);
         if (this.phase !== 'play') return;
       }
     }
@@ -536,7 +554,7 @@ export class Game {
     this.event('splat', cake, { dx: round2(s.x), dz: round2(s.z) });
   }
 
-  deliver(item) {
+  deliver(item, home) {
     for (const p of [...item.carriers]) {
       p.stats.delivered++;
       this.letGo(p);
@@ -544,7 +562,7 @@ export class Game {
     }
     item.state = 'home';
     if (item.kind === 'cake') return this.end('rats', 'cake');
-    this.event('deliver', HOME, { kind: item.kind });
+    this.event('deliver', home, { kind: item.kind });
     if (this.items.every((i) => i.kind === 'cake' || i.state === 'home')) {
       this.stage = 'cake';
       this.items.at(-1).state = 'free';

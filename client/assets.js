@@ -2,18 +2,28 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-export const A = {}; // gus, rat, items, hotel, light
+export const A = {}; // gus, rat, items, props, hotel, light
 
-export async function loadAssets(onProgress) {
-  const files = { rat: 'rat.glb', items: 'items.glb', gus: 'gus.glb', hotel: 'hotel.glb', light: 'light.webp' };
+/** Sends every picture to the graphics card, then drops the copies in normal memory. */
+export function freeCopies(renderer) {
+  const all = new Set();
+  for (const file of Object.values(A)) file.scene?.traverse((o) => {
+    for (const m of [].concat(o.material ?? [])) for (const k in m) if (m[k]?.isTexture) all.add(m[k]);
+  });
+  for (const t of all) renderer.initTexture(t);
+  for (const t of all) t.image?.close?.();
+}
+
+export async function loadAssets(onProgress, phone) {
+  const files = { rat: 'rat.glb', items: 'items.glb', props: 'props.glb', gus: 'gus.glb', hotel: 'hotel.glb', light: 'light.webp' };
   const got = {}, size = {};
   const report = () => {
     const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
-    if (Object.keys(size).length === 5) onProgress(Math.min(1, sum(got) / sum(size)));
+    if (Object.keys(size).length === Object.keys(files).length) onProgress(Math.min(1, sum(got) / sum(size)));
   };
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   await Promise.all(Object.entries(files).map(async ([key, file]) => {
-    const r = await fetch('/models/' + file);
+    const r = await fetch(`/models/${phone && file !== 'light.webp' ? 'phone/' : ''}${file}`);
     if (!r.ok) throw new Error(`${file}: ${r.status}`);
     size[key] = +r.headers.get('content-length') || 3e6;
     got[key] = 0;

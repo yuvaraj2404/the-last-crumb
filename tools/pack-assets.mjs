@@ -8,8 +8,8 @@ import sharp from 'sharp';
 
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
-fs.mkdirSync('public/models', { recursive: true });
-const SIZE = { rat: 1024, gus: 1024, items: 512, hotel: 512 };
+fs.mkdirSync('public/models/phone', { recursive: true });
+const SIZE = { rat: 1024, gus: 1024, items: 512, hotel: 512, props: 256 };
 for (const f of process.argv.length > 2 ? process.argv.slice(2) : fs.readdirSync('raw/out').filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4))) {
   const doc = await io.read(`raw/out/${f}.glb`);
   doc.setLogger(new Logger(Logger.Verbosity.ERROR));
@@ -19,12 +19,16 @@ for (const f of process.argv.length > 2 ? process.argv.slice(2) : fs.readdirSync
     meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
   );
   // Normal and roughness maps carry data in their colours, which plain WebP smears into blocks.
-  for (const t of doc.getRoot().listTextures()) {
-    const data = listTextureSlots(t).some((s) => /normal|metallic|occlusion/i.test(s));
-    t.setImage(await sharp(t.getImage()).resize(size, size, { withoutEnlargement: true }).webp(data ? { quality: 88, smartSubsample: true, effort: 6 } : { quality: 82, effort: 6 }).toBuffer()).setMimeType('image/webp');
-  }
+  const originals = doc.getRoot().listTextures().map((t) => [t, t.getImage(), listTextureSlots(t).some((s) => /normal|metallic|occlusion/i.test(s))]);
   doc.createExtension(EXTTextureWebP).setRequired(true);
-  await io.write(`public/models/${f}.glb`, doc);
+  // Phones get smaller pictures, and much smaller bump and shine maps: less to download and to hold in memory.
+  for (const [folder, limit, dataLimit] of [['', size, size], ['phone/', Math.min(512, size), Math.min(256, size)]]) {
+    await Promise.all(originals.map(async ([t, image, data]) => {
+      const to = data ? dataLimit : limit;
+      t.setImage(await sharp(image).resize(to, to, { withoutEnlargement: true }).webp(data ? { quality: 88, smartSubsample: true, effort: 6 } : { quality: 82, effort: 6 }).toBuffer()).setMimeType('image/webp');
+    }));
+    await io.write(`public/models/${folder}${f}.glb`, doc);
+  }
   const tris = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((s, p) => s + (p.getIndices()?.getCount() ?? 0) / 3, 0);
   if (f === 'hotel') await sharp('raw/out/light.png').resize(2048, 2048).webp({ quality: 90 }).toFile('public/models/light.webp');
   console.log(f, (fs.statSync(`public/models/${f}.glb`).size / 1e6).toFixed(2), 'MB', Math.round(tris), 'tris', doc.getRoot().listAnimations().map((a) => a.getName()).join(','));

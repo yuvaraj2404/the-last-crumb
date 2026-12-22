@@ -1,10 +1,9 @@
 import * as THREE from 'three';
-import { Kit, box, cyl, ball, torus, cone, tube } from './kit.js';
 import { A, solid } from './assets.js';
 import { broom } from './loot.js';
-import { F, CAGE, FLING } from '../shared/config.js';
+import { F, FLING, HATS } from '../shared/config.js';
 
-const HALF = Math.PI / 2, GOLD = 0xf2b640;
+const HALF = Math.PI / 2;
 
 // ---------- rats ----------
 
@@ -100,68 +99,12 @@ function hairMaterial(skin) {
   return m;
 }
 
-const HAT = {
-  top(k) {
-    k.put('gloss', cyl(0.11, 0.1, 0.17), 0x2a2333, 0, 0.1, 0);
-    k.put('gloss', cyl(0.17, 0.17, 0.018), 0x2a2333, 0, 0.015, 0);
-    k.put('matte', cyl(0.104, 0.103, 0.04), 0xc8324a, 0, 0.045, 0);
-  },
-  chef(k) {
-    k.put('matte', cyl(0.1, 0.09, 0.1), 0xffffff, 0, 0.05, 0);
-    for (let i = 0; i < 6; i++) k.put('matte', ball(0.07, 10), 0xffffff, Math.cos(i * 1.047) * 0.06, 0.14, Math.sin(i * 1.047) * 0.06);
-  },
-  crown(k) {
-    k.put('metal', cyl(0.11, 0.1, 0.07, 20, true), GOLD, 0, 0.04, 0);
-    for (let i = 0; i < 6; i++) {
-      const a = i * 1.047;
-      k.put('metal', cone(0.03, 0.09, 6), GOLD, Math.cos(a) * 0.1, 0.11, Math.sin(a) * 0.1);
-      k.put('gloss', ball(0.016, 8), i % 2 ? 0xe23b57 : 0x4bb7e8, Math.cos(a) * 0.112, 0.04, Math.sin(a) * 0.112);
-    }
-  },
-  party(k) {
-    k.put('matte', cone(0.1, 0.26, 18), 0x3fa9d8, 0, 0.13, 0);
-    for (let i = 0; i < 3; i++) k.put('matte', torus(0.08 - i * 0.027, 0.009, 16), 0xffd94a, 0, 0.05 + i * 0.07, 0, { rx: HALF });
-    k.put('matte', ball(0.035, 8), 0xff6b8b, 0, 0.27, 0);
-  },
-  bow(k) {
-    for (const x of [-1, 1]) k.put('gloss', ball(0.075, 10), 0xe0304e, x * 0.085, 0.05, 0, { s: [1.1, 0.75, 0.5], rz: x * 0.35 });
-    k.put('gloss', ball(0.035, 8), 0xb51f3a, 0, 0.05, 0.01);
-  },
-  cowboy(k) {
-    k.put('matte', cyl(0.21, 0.21, 0.015, 24), 0x8a5a33, 0, 0.02, 0, { s: [1, 1, 0.8] });
-    k.put('matte', cyl(0.075, 0.105, 0.13), 0x8a5a33, 0, 0.08, 0);
-    k.put('matte', cyl(0.107, 0.108, 0.025), 0x3a2416, 0, 0.035, 0);
-  },
-  halo(k) {
-    k.put('glow', torus(0.11, 0.013, 26), 0xffe28a, 0, 0.17, 0, { rx: HALF - 0.15, glow: 1.5 });
-  },
-  flower(k) {
-    for (let i = 0; i < 8; i++) k.put('matte', ball(0.045, 8), 0xff9d1f, Math.cos(i * 0.785) * 0.075, 0.05, Math.sin(i * 0.785) * 0.075, { s: [1, 0.5, 1] });
-    k.put('matte', ball(0.045, 10), 0x7a3d10, 0, 0.065, 0, { s: [1, 0.6, 1] });
-  },
-  santa(k) {
-    k.put('matte', torus(0.1, 0.032, 18), 0xffffff, 0, 0.03, 0, { rx: HALF });
-    k.put('matte', tube([[0, 0.03, 0], [0, 0.14, 0], [0.05, 0.21, -0.02], [0.13, 0.19, -0.03]], 0.05, 10, 10), 0xd3263a);
-    k.put('matte', cyl(0.05, 0.1, 0.12), 0xd3263a, 0, 0.09, 0);
-    k.put('matte', ball(0.04, 10), 0xffffff, 0.16, 0.17, -0.03);
-  },
-  propeller(k) {
-    k.put('matte', ball(0.11, 16), 0xe23b57, 0, 0.0, 0, { s: [1, 0.75, 1] });
-    k.put('matte', box(0.05, 0.02, 0.1, 0.01), 0x3fa9d8, 0, 0.01, 0.12);
-    k.put('metal', cyl(0.008, 0.008, 0.06, 6), GOLD, 0, 0.1, 0);
-    for (const x of [-1, 1]) k.put('matte', box(0.12, 0.008, 0.035, 0.004), 0xffd94a, x * 0.065, 0.13, 0, { rx: x * 0.35 });
-  },
+const prop = (name) => {
+  const o = A.props.scene.getObjectByName(name).clone();
+  o.traverse((m) => m.isMesh && (m.castShadow = true));
+  return new THREE.Group().add(o);
 };
-const hatKits = new Map();
-export function buildHat(kind) {
-  if (!HAT[kind]) kind = 'top';
-  if (!hatKits.has(kind)) {
-    const k = new Kit();
-    HAT[kind](k);
-    hatKits.set(kind, k.build());
-  }
-  return hatKits.get(kind).clone();
-}
+export const buildHat = (kind) => prop(HATS.includes(kind) ? 'hat_' + kind : 'hat_top');
 
 export class Rat {
   constructor(eid) {
@@ -189,7 +132,7 @@ export class Rat {
     if (this.hat) this.head.remove(this.hat);
     this.hat = kind ? buildHat(kind) : null;
     if (!this.hat) return;
-    this.hat.position.set(0, 0.222, 0.165);
+    this.hat.position.set(0, 0.226, 0.163);
     this.hat.rotation.x = 0.22;
     this.hat.scale.setScalar(0.62);
     this.head.add(this.hat);
@@ -342,18 +285,4 @@ export function buildHandBroom() {
   return new THREE.Group().add(b);
 }
 
-export function buildCage() {
-  const k = new Kit(), R = CAGE.r, H = 1.25;
-  k.put('metal', cyl(R + 0.06, R + 0.1, 0.08, 32), 0xd89a2b, 0, 0.04, 0);
-  for (const y of [0.55, H]) k.put('metal', torus(R, 0.03, 36), 0xd89a2b, 0, y, 0, { rx: HALF });
-  for (let i = 0; i < 20; i++) {
-    const a = (i / 20) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a);
-    k.put('metal', cyl(0.018, 0.018, H, 6), GOLD, x * R, H / 2, z * R);
-    if (i % 2) k.put('metal', tube([[x * R, H, z * R], [x * R * 0.8, H + 0.42, z * R * 0.8], [x * R * 0.4, H + 0.68, z * R * 0.4], [0, H + 0.76, 0]], 0.018, 8, 5), GOLD);
-  }
-  k.put('metal', torus(0.13, 0.03, 18), GOLD, 0, H + 0.9, 0);
-  k.put('metal', box(0.24, 0.24, 0.1), 0xb0b6c2, 0, 0.5, R + 0.05);
-  k.put('metal', torus(0.08, 0.022, 14, Math.PI), 0xb0b6c2, 0, 0.62, R + 0.05);
-  k.put('gloss', cyl(0.028, 0.028, 0.03, 10), 0x17131c, 0, 0.5, R + 0.1, { rx: HALF });
-  return k.build();
-}
+export const buildCage = () => prop('cage');

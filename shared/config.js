@@ -93,10 +93,13 @@ export const PROPS = [
   { kind: 'barrel', x: 19.2, z: 4.9, r: 0.6 },
 ];
 
-export const HOME = { x: 19, z: 12.6, r: 1.4 };
+// Two rat holes at opposite ends, so Gus cannot win by standing in front of one.
+export const HOMES = [{ x: 19, z: 12.6, r: 1.4 }, { x: -19, z: 12.4, r: 1.4 }];
+// Seconds a dropped player keeps their place (phones lock, Wi-Fi blinks).
+export const GRACE = 20;
 export const CAKE_START = { x: 2, z: -5 };
 export const GUS_START = { x: 1, z: 7 };
-export const CAGE_SPOTS = [{ x: -18.4, z: -8.5 }, { x: -18, z: 11 }, { x: -3.8, z: 12.4 }];
+export const CAGE_SPOTS = [{ x: -18.4, z: -8.5 }, { x: -8.8, z: 7.9 }, { x: -3.8, z: 12.4 }];
 export const TUNNELS = [
   { a: { x: -19.4, z: -1 }, b: { x: 8.7, z: 13.3 } },
   { a: { x: -7.3, z: -13.4 }, b: { x: -6.8, z: 13.3 } },

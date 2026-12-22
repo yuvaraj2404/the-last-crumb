@@ -28,16 +28,32 @@ export function connect(room, who, onMessage, onStatus) {
       if (m.t === 'full') closed = true;
       onMessage(m);
     };
+    const mine = ws;
     ws.onclose = (e) => {
-      if (closed) return;
+      if (closed || mine !== ws) return;
       if (e.code === 4001) return onStatus('elsewhere');
       onStatus(++tries > 8 ? 'failed' : 'retry');
       if (tries <= 8) timer = setTimeout(open, Math.min(4000, 300 * 2 ** tries));
     };
   };
   open();
+  // Back from the lock screen or a dead spot: try at once instead of waiting out the pause.
+  const wake = () => {
+    if (closed || document.hidden || ws.readyState < 2) return;
+    tries = 0;
+    open();
+  };
+  document.addEventListener('visibilitychange', wake);
+  addEventListener('online', wake);
   return {
     send: (m) => ws.readyState === 1 && ws.send(JSON.stringify(m)),
-    close: () => ((closed = true), clearTimeout(timer), ws.close()),
+    close() {
+      closed = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', wake);
+      removeEventListener('online', wake);
+      if (ws.readyState === 1) ws.send('{"t":"bye"}');
+      ws.close();
+    },
   };
 }

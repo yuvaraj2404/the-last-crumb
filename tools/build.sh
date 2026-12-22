@@ -8,5 +8,6 @@ node tools/fetch-assets.mjs
 node tools/make-textures.mjs
 node -e "import('./shared/config.js').then((c) => require('fs').writeFileSync('raw/config.json', JSON.stringify(c)))"
 "$BLENDER" -b --python tools/build_items.py
+"$BLENDER" -b --python tools/build_props.py
 "$BLENDER" -b --python tools/build_hotel.py
 node tools/pack-assets.mjs

@@ -7,6 +7,9 @@ import { nextStep, dist } from '../src/bots.js';
 
 const DT = C.TICK;
 
+/** Lets a test hold the controls directly instead of sending messages. */
+const handsOn = (p) => (p.heard = Infinity);
+
 function room(n, options = {}) {
   const inbox = new Map();
   const game = new Game((id, m) => (inbox.get(id) ?? inbox.set(id, []).get(id)).push(structuredClone(m)));
@@ -21,11 +24,11 @@ const run = (game, seconds, each) => {
 };
 
 test('layout: every spot is standable and reachable', () => {
-  const spots = [...C.LOOT_SPOTS, ...C.RAT_SPAWNS, ...C.CAGE_SPOTS, C.HOME, C.CAKE_START, ...C.TUNNELS.flatMap((t) => [t.a, t.b])];
+  const spots = [...C.LOOT_SPOTS, ...C.RAT_SPAWNS, ...C.CAGE_SPOTS, ...C.HOMES, C.CAKE_START, ...C.TUNNELS.flatMap((t) => [t.a, t.b])];
   for (const s of spots) assert(isFree(s.x, s.z, C.RAT.r), `blocked for rats: ${JSON.stringify(s)}`);
   for (const s of C.LOOT_SPOTS) assert(isFree(s.x, s.z, 0.6), `loot spot too tight: ${JSON.stringify(s)}`);
   assert(isFree(C.GUS_START.x, C.GUS_START.z, C.GUS.r, true));
-  for (const s of [...C.LOOT_SPOTS, ...C.CAGE_SPOTS, C.HOME]) {
+  for (const s of [...C.LOOT_SPOTS, ...C.CAGE_SPOTS, ...C.HOMES]) {
     let p = { ...C.GUS_START };
     for (let i = 0; i < 60 && dist(p, s) > 1.6; i++) p = nextStep(p, s);
     assert(dist(p, s) <= 1.6, `Gus cannot reach ${JSON.stringify(s)}, stops at ${JSON.stringify(p)}`);
@@ -108,7 +111,7 @@ test('heist: loot home, then cake home, rats win; running with the cake topples 
     assert.equal(p.carry, item);
     run(game, seconds, () => {
       if (item.state !== 'free' || !p.carry) return;
-      const to = nextStep(item, C.HOME), d = dist(item, to) || 1;
+      const to = nextStep(item, C.HOMES[0]), d = dist(item, to) || 1;
       game.message('p0', { t: 'm', x: 0, z: 0, yaw: 0, e: -1, run: run_, dx: (to.x - item.x) / d, dz: (to.z - item.z) / d });
     });
   };
@@ -183,11 +186,12 @@ test('power-ups: crumbs, loot rewards and every effect', () => {
   Object.assign(a, { x: 1, z: 9.8, power: null });
   game.message(a.id, { t: 'a' });
   a.fx.mighty = 10;
+  handsOn(a);
   a.dx = 1;
   const x0 = item.x;
   run(game, 2);
   assert(item.x - x0 > C.DRAG.speed * 1.3, 'mighty rat pulls alone, once it is moving');
-  Object.assign(item, { x: C.HOME.x - 0.5, z: C.HOME.z });
+  Object.assign(item, { x: C.HOMES[0].x - 0.5, z: C.HOMES[0].z });
   run(game, 0.1);
   assert.equal(item.state, 'home');
   assert(a.power in C.POWERS, 'delivering loot gives a power-up');
@@ -202,6 +206,7 @@ test('whistle freezes ordinary rats only, twists change, caged rats can pick the
   game.message(g.pid, { t: 'u' });
   run(game, C.WHISTLE.warn + 0.1);
   const before = game.npcs.map((n) => [n.x, n.z]);
+  handsOn(a);
   a.dx = 1;
   run(game, 1);
   assert.deepEqual(game.npcs.map((n) => [n.x, n.z]), before);
@@ -256,6 +261,7 @@ test('physics: loot has weight, slides on, turns with the pull; the cake survive
   game.gus.stun = 1e9;
   game.npcs = [];
   const p = game.players.get('p0');
+  handsOn(p);
   const grab = (item, dx, dz) => {
     Object.assign(p, { x: item.x + dx, z: item.z + dz, state: 'free', carry: null });
     game.message('p0', { t: 'a' });
@@ -311,4 +317,51 @@ test('physics: loot has weight, slides on, turns with the pull; the cake survive
   assert(!calm.fell && calm.worst > 0.02, `walking sways ${calm.worst}`);
   assert(!ride(true, 0.5).fell, 'a short dash is fine');
   assert(ride(true, 4).fell, 'galloping topples it');
+});
+
+test('a short dropout keeps your seat, a long one frees it, and secrets stay secret', () => {
+  const { game, inbox, last } = room(3);
+  const gus = game.gus.pid, rat = game.rats()[0];
+  game.away(gus);
+  game.gus.stun = 0;
+  run(game, 5);
+  assert.equal(game.gus.pid, gus);
+  game.join(gus, 'Back', 'top');
+  assert.equal(game.players.get(gus).role, 'gus');
+  assert.equal(last(gus, 'round').role, 'gus');
+  game.away(rat.id);
+  run(game, C.GRACE + 1);
+  assert(!game.players.has(rat.id));
+  for (const id of game.players.keys()) for (const m of inbox.get(id)) assert(!/"p[012]"/.test(JSON.stringify(m)), 'player keys never leave the server');
+});
+
+test('a silent player lets go of the controls', () => {
+  const { game } = room(1, { bot: true });
+  game.gus.stun = 1e9;
+  const p = game.players.get('p0');
+  game.message('p0', { t: 'm', x: 0, z: 0, yaw: 0, e: -1, run: true, dx: 1, dz: 0 });
+  run(game, 0.3);
+  assert.equal(p.dx, 1);
+  run(game, 1);
+  assert.equal(p.dx, 0);
+});
+
+test('loot can go to either rat hole', () => {
+  for (const home of C.HOMES) {
+    const { game } = room(1, { bot: true });
+    game.gus.stun = 1e9;
+    Object.assign(game.items[0], { x: home.x, z: home.z });
+    run(game, 0.1);
+    assert.equal(game.items[0].state, 'home');
+  }
+});
+
+test('every hat, stolen thing and power-up has a model', async () => {
+  const fs = await import('node:fs');
+  const names = new Set(['items', 'props'].flatMap((f) => {
+    const glb = fs.readFileSync(new URL(`../public/models/${f}.glb`, import.meta.url));
+    return JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12))).nodes.map((n) => n.name);
+  }));
+  const want = [...C.HATS.map((h) => 'hat_' + h), ...Object.keys(C.LOOT).filter((k) => k !== 'cake'), ...Object.keys(C.POWERS), 'cake_cart', 'cake_tower', 'cage', 'broom', 'crumbcake'];
+  assert.deepEqual(want.filter((n) => !names.has(n)), []);
 });

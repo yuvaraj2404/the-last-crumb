@@ -323,15 +323,16 @@ def hole(p, w, h, rim):
 for t in CFG['TUNNELS']:
     for p in (t['a'], t['b']):
         hole(p, 0.8, 0.85, 'brass')
-home = hole(CFG['HOME'], 2.3, 1.75, 'home')
-for u in (-1.28, 1.28):
+homes = [hole(p, 2.3, 1.75, 'home') for p in CFG['HOMES']]
+for home, u in [(h, u) for h in homes for u in (-1.28, 1.28)]:
     x, y, z = home(u, 1.5, 0.22)
     trim.lathe('brass', x, y, z, [(0.001, 0), (0.1, 0.02), (0.11, 0.05), (0.03, 0.08)], 18)
     glow.ball('flame', x, y + 0.2, z, 0.06, 12, 1.6)
     trim.lathe('glass', x, y + 0.05, z, [(0.05, 0), (0.1, 0.1), (0.09, 0.24), (0.06, 0.32)], 18)
     trim.tube('brass', [home(u, 1.5, 0), home(u, 1.46, 0.12), home(u, 1.5, 0.22)], 0.02)
-x, y, z = home(0, 0, 0.85)
-trim.box('jacquard', x, 0, z, 1.0, 0.03, 1.9, tile=1.0, bevel=0)
+for home in homes:
+    x, y, z = home(0, 0, 0.85)
+    trim.box('jacquard', x, 0, z, 1.0, 0.03, 1.9, tile=1.0, bevel=0)
 
 # ---------- scanned models ----------
 
@@ -604,8 +605,7 @@ for x, z, deg, y, s, m in ((-13, 3.8, 180, 3.0, 3.6, 'fancy_picture_frame_01'), 
     o.data.transform(Matrix.Translation(out))
 place('ClassicConsole_01', 7.45, 7.0 - 0.0, -90, 1.0, 0, 5000) if False else None
 
-hx, hy, hz = home(0, 0.7, 0.6)
-lamp(hx, hy, hz, 110, (1, 0.5, 0.2), 0.3)
+for home in homes: lamp(*home(0, 0.7, 0.6), 110, (1, 0.5, 0.2), 0.3)
 for x, z, deg in WINDOWS:
     d = bpy.data.lights.new('moon', 'AREA')
     d.shape, d.size, d.size_y, d.energy, d.color = 'RECTANGLE', 1.8, 3.0, 38, (0.42, 0.58, 1)

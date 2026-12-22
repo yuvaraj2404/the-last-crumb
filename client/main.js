@@ -1,4 +1,4 @@
-import { RAT, GUS, MUSCLE, DRAG, CAGE, HOME, TUNNELS, TUNNEL_RANGE, LOOT, HATS, NPC_COUNT, WHISTLE, POWERS, F } from '../shared/config.js';
+import { RAT, GUS, MUSCLE, DRAG, CAGE, HOMES, TUNNELS, TUNNEL_RANGE, LOOT, HATS, NPC_COUNT, WHISTLE, POWERS, F } from '../shared/config.js';
 import { move } from '../shared/collide.js';
 import { makeNpc, stepNpc, randomSpot } from '../src/bots.js';
 import { connect, session } from './net.js';
@@ -22,9 +22,11 @@ const mixAngle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) *
 
 if (phone) setDetail(0.6);
 try {
-  await loadAssets((p) => ($('#create').textContent = `Preparing the hotel… ${Math.round(p * 100)}%`));
+  await loadAssets((p) => ($('#create').textContent = `Preparing the hotel… ${Math.round(p * 100)}%`), phone);
 } catch (e) {
-  $('#error').textContent = 'The hotel could not load. Check your connection and reload.';
+  // The apps have no reload button, so offer one here.
+  $('#error').textContent = 'The hotel could not load. Check your connection.';
+  Object.assign($('#create'), { type: 'button', textContent: 'Try again', disabled: false, onclick: () => location.reload() });
   throw e;
 }
 const icons = makeIcons();
@@ -43,7 +45,8 @@ function show(name) {
   $('#hud').hidden = name !== 'game';
   document.body.classList.toggle('menu', name !== 'game');
   input.enabled = name === 'game';
-  if (name !== 'game') input.release();
+  if (name !== 'game') input.release(), $('#pause').close();
+  else stayAwake();
 }
 
 for (const h of HATS) {
@@ -112,6 +115,39 @@ for (const b of document.querySelectorAll('[data-bot]')) b.onclick = () => net.s
 for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => net.send({ t: 'opt', level: b.dataset.level });
 $('#start').onclick = $('#again').onclick = () => (audio.unlock(), net.send({ t: 'start' }));
 $('#lobby').onclick = () => show('room');
+// ---------- pause, sleep and lost pictures ----------
+
+const pause = $('#pause'), sense = $('#sense');
+$('#menu').onclick = () => {
+  if (screen !== 'game' || pause.open) return;
+  input.release();
+  input.enabled = false; // the round goes on; only my hands are off the controls
+  pause.showModal();
+};
+pause.onclose = () => (input.enabled = screen === 'game');
+$('#resume').onclick = () => pause.close();
+$('#quit').onclick = () => (pause.close(), $('#leave').click());
+input.sense = +(saved('sense') ?? 1) || 1;
+sense.value = input.sense;
+sense.oninput = () => saved('sense', (input.sense = +sense.value));
+// Esc frees the mouse, which is the moment people look for a menu.
+document.addEventListener('pointerlockchange', () => !document.pointerLockElement && !document.hidden && $('#menu').click());
+
+let awake = null;
+async function stayAwake() {
+  try {
+    if (screen === 'game' && !document.hidden) awake ??= await navigator.wakeLock?.request('screen');
+    awake?.addEventListener('release', () => (awake = null), { once: true });
+  } catch {} // low battery mode refuses; the game still works
+}
+document.addEventListener('visibilitychange', stayAwake);
+// Phones may throw the picture away in the background. Reloading brings it back, and the seat is kept.
+$('#game').addEventListener('webglcontextlost', () => {
+  const again = () => !document.hidden && location.reload();
+  document.addEventListener('visibilitychange', again);
+  again();
+});
+
 $('#mute').onclick = () => {
   audio.setMuted(!audio.muted);
   $('#mute').setAttribute('aria-pressed', audio.muted);
@@ -129,7 +165,7 @@ function drawLobby() {
     const li = document.createElement('li'), img = document.createElement('img'), em = document.createElement('em');
     img.src = icons['hat-' + p.hat] ?? icons['hat-top'];
     img.alt = '';
-    em.textContent = [p.id === lobby.host && 'host', p.score && `${p.score} won`].filter(Boolean).join(', ');
+    em.textContent = [p.away && 'reconnecting', p.id === lobby.host && 'host', p.score && `${p.score} won`].filter(Boolean).join(', ');
     li.append(img, p.id === myId ? `${p.name} (you)` : p.name, em);
     return li;
   }));
@@ -325,7 +361,9 @@ function moveMe(dt, flags, stun, now) {
   }
   const top = isGus ? GUS.speed : me.running ? RAT.run * (me.zoom ? POWERS.zoom.speed : 1) : RAT.walk;
   const s = Math.sin(input.yaw), c = Math.cos(input.yaw);
-  const tx = (s * input.my - c * input.mx) * top, tz = (c * input.my + s * input.mx) * top;
+  // A half-pushed thumb stick must not walk slower than ordinary rats do: Gus would notice.
+  const tilt = Math.hypot(input.mx, input.my), full = !isGus && tilt > 0.15 ? 1 / tilt : 1;
+  const tx = (s * input.my - c * input.mx) * top * full, tz = (c * input.my + s * input.mx) * top * full;
   // Legs can only push so hard: that is the weight you feel when starting, turning and stopping.
   const push = (isGus ? MUSCLE.gus : MUSCLE.rat) * (round.twist === 'wax' ? MUSCLE.wax : 1) * dt, need = Math.hypot(tx - me.vx, tz - me.vz) || 1;
   const k = Math.min(1, push / need);
@@ -402,7 +440,7 @@ function play(dt) {
 function signs(now) {
   const list = [], far = (p) => `${Math.round(dist(me, p))} m`;
   const mine = latest().rat.get(round.eid)?.[4] ?? 0;
-  if (mine & F.CARRY) list.push({ id: 'home', x: HOME.x, y: 2.2, z: HOME.z, icon: 'mighty', text: 'Home ' + far(HOME), edge: true });
+  if (mine & F.CARRY) HOMES.forEach((h, i) => list.push({ id: 'home' + i, x: h.x, y: 2.2, z: h.z, icon: 'mighty', text: 'Home ' + far(h), edge: true }));
   else now.items.forEach((it, i) => it.state === 1 && dist(me, it) > 2 && list.push({ id: 'i' + i, x: it.x, y: round.loot[i] === 'cake' ? 2.6 : 1.2, z: it.z, icon: round.loot[i], text: far(it), edge: true }));
   if (now.rats.some((r) => r.flags & F.CAGED) && !(mine & F.CAGED)) list.push({ id: 'cage', ...round.cage, y: 2.4, icon: 'cage', text: 'Help! ' + far(round.cage), edge: true });
   for (const r of now.rats) {
