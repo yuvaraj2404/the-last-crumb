@@ -170,15 +170,24 @@ export function createWorld(scene, renderer, portraits) {
 
   // Photograph each room from its middle: those pictures become the reflections.
   const env = {};
+  let target, cube, pm;
+  /** An empty reflection for everything, so materials are prepared once, in their final form. */
+  function blankReflections() {
+    target = new THREE.WebGLCubeRenderTarget(renderer.userData.phone ? 256 : 512, { type: THREE.HalfFloatType });
+    cube = new THREE.CubeCamera(0.1, 60, target);
+    pm = new THREE.PMREMGenerator(renderer);
+    cube.update(renderer, new THREE.Scene());
+    scene.environment = pm.fromCubemap(target.texture).texture;
+    for (const m of Object.values(byRoom).flat()) m.envMap = scene.environment;
+  }
   function reflections() {
-    const target = new THREE.WebGLCubeRenderTarget(renderer.userData.phone ? 128 : 512, { type: THREE.HalfFloatType }), cube = new THREE.CubeCamera(0.1, 60, target), pm = new THREE.PMREMGenerator(renderer);
     const tone = renderer.toneMapping;
     renderer.toneMapping = THREE.NoToneMapping;
     for (const r of ROOMS) {
       cube.position.copy(middle(r));
       cube.update(renderer, scene);
       env[r.id] = pm.fromCubemap(target.texture).texture;
-      for (const m of byRoom[r.id]) (m.envMap = env[r.id]), (m.needsUpdate = true);
+      for (const m of byRoom[r.id]) m.envMap = env[r.id];
     }
     renderer.toneMapping = tone;
     target.dispose();
@@ -189,7 +198,7 @@ export function createWorld(scene, renderer, portraits) {
   const night = new THREE.Color(1, 1, 1), sunrise = new THREE.Color(1.12, 0.98, 0.86);
   let dark = 0, clock = 0;
   return {
-    torch, reflections,
+    torch, blankReflections, reflections,
     get late() { return dawnMat.opacity; },
     get lit() { return 1 - dark; },
     cull(p) {

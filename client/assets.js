@@ -14,6 +14,25 @@ export function freeCopies(renderer) {
   for (const t of all) t.image?.close?.();
 }
 
+/** True see-through glass redraws the whole room behind it, every frame. Tinted, shiny glass looks nearly the same for a fraction of the work. */
+function simpleGlass(scene) {
+  const made = new Map();
+  scene.traverse((o) => {
+    const m = o.material;
+    if (!m?.isMeshPhysicalMaterial) return;
+    if (!made.has(m)) {
+      const glass = m.transmission > 0 || m.transparent;
+      const plain = new THREE.MeshStandardMaterial({ name: m.name, color: m.color, map: m.map, normalMap: m.normalMap, roughness: glass ? Math.min(m.roughness, 0.08) : m.roughness, roughnessMap: glass ? null : m.roughnessMap, metalness: glass ? 0 : m.metalness, metalnessMap: glass ? null : m.metalnessMap, emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity, vertexColors: m.vertexColors, side: m.side });
+      const bottle = /bottle/.test(m.name);
+      if (glass) Object.assign(plain, { transparent: true, opacity: m.transmission > 0 ? (bottle ? 0.85 : 0.22) : m.opacity, depthWrite: false });
+      if (bottle) plain.color.multiplyScalar(0.16); // bottles are dark because you look through them
+      made.set(m, plain);
+    }
+    o.material = made.get(m);
+  });
+  scene.traverse((o) => o.material?.transparent && (o.material.forceSinglePass = true));
+}
+
 export async function loadAssets(onProgress, phone) {
   const files = { rat: 'rat.glb', items: 'items.glb', props: 'props.glb', gus: 'gus.glb', hotel: 'hotel.glb', light: 'light.webp' };
   const got = {}, size = {};
@@ -49,6 +68,7 @@ export async function loadAssets(onProgress, phone) {
       A.light = t;
     } else A[key] = await loader.parseAsync(await blob.arrayBuffer(), '');
   }));
+  for (const file of Object.values(A)) if (file.scene) simpleGlass(file.scene);
 }
 
 /** A mesh from a loaded file with its position and size baked in, as plain floats that shaders can work with. */

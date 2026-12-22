@@ -29,8 +29,9 @@ try {
   Object.assign($('#create'), { type: 'button', textContent: 'Try again', disabled: false, onclick: () => location.reload() });
   throw e;
 }
-const icons = makeIcons();
-const audio = createAudio(), view = createView($('#game'), phone, (...a) => screen === 'game' && audio.play(...a), icons.portraits), hud = createHud(icons);
+$('#create').textContent = 'Lighting the candles…';
+const icons = await makeIcons();
+const audio = createAudio(), view = await createView($('#game'), phone, (...a) => screen === 'game' && audio.play(...a), icons.portraits), hud = createHud(icons);
 const input = createInput({ onAction: act, onSqueak: () => net?.send({ t: 'sq' }), onPower: usePower });
 
 let net = null, code = null, myId = null, lobby = null, round = null, screen = 'home';

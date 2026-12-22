@@ -8,7 +8,7 @@ export const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' });
 
 /** Draws every item once with a throwaway renderer, so the icons are the real models. */
-export function makeIcons() {
+export async function makeIcons() {
   const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   r.setSize(128, 128);
   r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -27,10 +27,14 @@ export function makeIcons() {
     return r.domElement.toDataURL();
   };
   const icons = {};
-  for (const k in LOOT) icons[k] = shot(buildLoot(k));
-  for (const k in POWERS) icons[k] = shot(buildPower(k));
-  for (const k of HATS) icons['hat-' + k] = shot(buildHat(k));
-  icons.cage = shot(buildCage());
+  const models = { cage: buildCage() };
+  for (const k in LOOT) models[k] = buildLoot(k);
+  for (const k in POWERS) models[k] = buildPower(k);
+  for (const k of HATS) models['hat-' + k] = buildHat(k);
+  scene.add(...Object.values(models));
+  await r.compileAsync(scene, cam);
+  scene.remove(...Object.values(models));
+  for (const k in models) icons[k] = shot(models[k]);
   // Family portraits for the hotel's picture frames
   const paper = document.createElement('canvas');
   [paper.width, paper.height] = [2, 256];

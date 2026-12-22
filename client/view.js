@@ -23,7 +23,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function createView(canvas, phone, play, portraits) {
+export async function createView(canvas, phone, play, portraits) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: phone, powerPreference: 'high-performance' });
   renderer.userData = { phone };
   renderer.toneMapping = THREE.AgXToneMapping;
@@ -33,7 +33,7 @@ export function createView(canvas, phone, play, portraits) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.06, 80);
   scene.background = new THREE.Color(0x2c2017);
   const world = createWorld(scene, renderer, portraits);
-  world.reflections();
+  world.blankReflections();
   const debris = createDebris(scene, play), effects = createEffects(scene, phone);
 
   // ---------- picture quality ----------
@@ -141,7 +141,7 @@ export function createView(canvas, phone, play, portraits) {
   const puddle = new THREE.Mesh(P, new THREE.MeshPhysicalMaterial({ color: 0xe3b30f, roughness: 0.22, transparent: true, opacity: 0.86, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide }));
   const showPuddles = pooled(puddles, () => puddle.clone());
 
-  // Draw everything once, off screen, so the first look into a room never stutters.
+  // Get every material ready side by side, then draw everything once, off screen, so the first look into a room never stutters.
   {
     const seen = [], rat = new Rat(0);
     rat.wear('top');
@@ -153,6 +153,11 @@ export function createView(canvas, phone, play, portraits) {
       o.frustumCulled = false;
     });
     const tiny = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
+    for (const target of [tiny, null]) {
+      renderer.setRenderTarget(target);
+      await renderer.compileAsync(scene, camera);
+    }
+    world.reflections();
     for (const target of composer ? [tiny, null] : [null]) {
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
