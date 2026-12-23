@@ -90,9 +90,9 @@ export const GAMES = {
     target: (rats, level) => Math.round((6 + 4 * rats) * { easy: 0.8, normal: 1, hard: 1, human: 1.1 }[level]),
   },
   hide: {
-    plan: ["Blend: Walk like the ordinary rats and stay near them.", "Squeak: Every 16 seconds you squeak, and Gus hears where you are.", "Help: A caged friend can be freed. One free rat at sunrise is enough."],
+    plan: ["Blend: Walk like the ordinary rats and stay near them.", "Squeak: Now and then you all squeak, and Gus hears where you are.", "Help: Free your friends from the cage. Half of you must be free at sunrise."],
     name: 'Hide and Squeak', hint: 'Survive until sunrise. Everybody squeaks now and then.', rat: 'Blend in and survive until sunrise. Now and then you cannot help but squeak.', gus: 'Cage every rat before sunrise. Listen for the squeaks.',
-    every: 16, shown: 2, night: (seconds, rats) => Math.round(100 + 10 * rats),
+    every: (rats) => Math.max(9, 17 - rats), shown: 2, need: (rats) => Math.ceil(rats / 2), night: (seconds, rats) => Math.round(100 + 10 * rats),
   },
   crown: {
     plan: ["Grab: Walk over the crown to put it on. Your time only counts while you wear it.", "Steal: Press the grab button next to the king.", "Run: Everybody can see the crown, Gus too. First to 40 seconds wins, or 45 if you are alone."],

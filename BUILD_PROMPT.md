@@ -16,6 +16,22 @@ The Crumb family of rats has lived in the walls of the Grand Marigold Hotel for 
 Rats win when the cake reaches a rat hole. There are two, in opposite corners, so Gus cannot guard both. Gus wins when every rat is caged or the sun rises. The Gus role rotates; a bot plays him for groups of 1-2 or when the host asks.
 With nobody left to help, one or two rats wriggle out by themselves after 6 seconds: one rat has three lives, two share four. Three or more lose as soon as all are caged.
 
+## Places
+All five have two rat holes at opposite ends, three pairs of tunnels, and loot spots a checker proves reachable (`test/maps.test.js`).
+1. **Grand Marigold Hotel:** chandeliers, velvet, dinner tables.
+2. **Castle Crumbleton:** torches, stone, banquet tables, a crypt.
+3. **The Winter Garden:** an iron glasshouse by moonlight, blossom trees, a lily pond.
+4. **The Old Cheese Works:** copper vats, cheese racks, boilers.
+5. **Smugglers' Wharf:** a hidden ship, a tavern, a fish market.
+
+## Games
+Every game works in every place. Sunrise means Gus wins, except in Hide and Squeak.
+1. **Cake Heist:** the core loop above.
+2. **Midnight Feast:** loot keeps coming; heavy things are worth more; reach the target.
+3. **Hide and Squeak:** no loot; everybody squeaks now and then; half the family must be free at sunrise.
+4. **King Rat:** every rat for itself; wear the crown for 40 seconds in all. Gus sees the crown too.
+5. **Rival Families:** two teams, a hole each, tug of war allowed. A bot cousin fills an uneven team.
+
 ## Look and feel
 Realistic. The Grand Marigold at night: scanned furniture and materials, bounced light baked in Blender, a real rat with fur, a real man with a broom. Everything is seen at rat height, so furniture towers over you. City lights behind the windows turn to sunrise as the clock runs down. Gus plays in first person.
 
@@ -34,7 +50,8 @@ Only for show (each screen): apples, goblets, bottles and croissants that get kn
 | Use power-up | F or right click | power button |
 
 ## Architecture
-- `shared/config.js`: tuning and layout. `shared/collide.js`: 2D collision. Used by server and client.
+- `shared/config.js`: tuning. `shared/maps.js`: the five places. `shared/collide.js`: `arena(id)`, a map with its 2D collision. Used by server and client.
+- `src/modes.js`: one small object per game with only the rules that differ. `src/ratbot.js`: a rat that plays by itself.
 - `src/game.js`: the rules, a pure class with no network or timers, so tests can run whole rounds.
 - `src/bots.js`: ordinary rats and bot Gus.
 - `src/worker.js`: Cloudflare Worker plus one Durable Object per room code, WebSocket JSON.

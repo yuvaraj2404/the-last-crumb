@@ -1,4 +1,4 @@
-// Plays whole rounds with rats that steer themselves: node test/simulate.mjs [rounds] [level] [rats,rats]
+// Plays whole rounds with rats that steer themselves: node tools/simulate.mjs [rounds] [level] [rats,rats] [mode,mode]
 import { Game } from '../src/game.js';
 import { MAPS } from '../shared/maps.js';
 import { GAMES, TICK } from '../shared/config.js';
@@ -26,7 +26,7 @@ export function playRound({ map, mode, rats = 1, level = 'normal', twist = false
 
 if (process.argv[1].endsWith('simulate.mjs')) {
   const rounds = +(process.argv[2] ?? 6), level = process.argv[3] ?? 'normal', sizes = (process.argv[4] ?? '1,4').split(',').map(Number);
-  for (const mode of Object.keys(GAMES)) for (const n of sizes) {
+  for (const mode of process.argv[5]?.split(',') ?? Object.keys(GAMES)) for (const n of sizes) {
     const row = Object.keys(MAPS).map((map) => {
       const all = Array.from({ length: rounds }, () => playRound({ map, mode, rats: n, level }));
       const won = all.filter((r) => r.winner === 'rats').length, t = all.reduce((s, r) => s + r.time, 0) / rounds, bad = all.flatMap((r) => r.bad);

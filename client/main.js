@@ -21,6 +21,12 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const mix = (a, b, t) => a + (b - a) * t;
 const mixAngle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
+/** The apps have no reload button, so offer one here. */
+function giveUp(text) {
+  $('#error').textContent = text;
+  Object.assign($('#create'), { type: 'button', textContent: 'Try again', disabled: false, onclick: () => location.reload() });
+}
+
 if (phone) setDetail(0.6);
 const invited = /^#[A-Za-z]{4}$/.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
 let map = null, firstFile;
@@ -31,16 +37,23 @@ try {
   const done = [0, 0], show = (i) => (p) => ((done[i] = p), ($('#create').textContent = `Preparing the place… ${Math.round((done[0] * 0.25 + done[1] * 0.75) * 100)}%`));
   [, firstFile] = await Promise.all([loadAssets(show(0), phone), loadMap(map.id, show(1), phone)]);
 } catch (e) {
-  // The apps have no reload button, so offer one here.
-  $('#error').textContent = 'The place could not load. Check your connection.';
-  Object.assign($('#create'), { type: 'button', textContent: 'Try again', disabled: false, onclick: () => location.reload() });
+  giveUp('The place could not load. Check your connection.');
   throw e;
 }
 $('#create').textContent = 'Lighting the candles…';
-const icons = await makeIcons();
-const audio = createAudio(), view = await createView($('#game'), phone, (...a) => screen === 'game' && audio.play(...a), icons.portraits), hud = createHud(icons);
-await view.setMap(map, firstFile);
-firstFile = null;
+let icons, audio, view, hud;
+try {
+  icons = await makeIcons();
+  audio = createAudio();
+  view = await createView($('#game'), phone, (...a) => screen === 'game' && audio.play(...a), icons.portraits);
+  hud = createHud(icons);
+  await view.setMap(map, firstFile);
+  firstFile = null;
+} catch (e) {
+  // No picture: the graphics card is busy, or the browser gave up on it for now.
+  giveUp('Your graphics card is busy. Close other tabs or apps, then try again.');
+  throw e;
+}
 const input = createInput({ onAction: act, onSqueak: () => net?.send({ t: 'sq' }), onPower: usePower });
 
 let net = null, code = null, myId = null, lobby = null, round = null, screen = 'home';
@@ -233,7 +246,7 @@ function drawEnd(m) {
   $('#end h2').textContent = m.winner === 'gus' ? 'Gus wins' : { cake: 'The Crumbs got the cake', feast: 'The larder is full', hide: 'The Crumbs survived', crown: `${m.champion} is King Rat`, rivals: round?.role === 'gus' ? 'The rats win' : family }[m.why];
   $('#endwhy').textContent = {
     cake: `With ${m.left} seconds of night left.`, feast: `With ${m.left} seconds of night left.`, crown: 'Long live the king.', rivals: 'That is enough loot for one night.',
-    hide: m.winner === 'rats' ? 'The sun is up and somebody is still free.' : 'Nobody was left when the sun came up.', caged: 'Every last rat is in the cage.', sunrise: 'The sun came up and the walls are sealed.',
+    hide: m.winner === 'rats' ? 'The sun is up and enough of you are still free.' : 'Too many of you were in the cage when the sun came up.', caged: 'Every last rat is in the cage.', sunrise: 'The sun came up and the walls are sealed.',
   }[m.why];
   const title = (s) =>
     s.role === 'gus' ? ['Gus', `${s.catches} caught`]
@@ -571,7 +584,7 @@ function play(dt) {
 /** The line under the clock: how the game stands. */
 function goalText(m) {
   if (round.mode === 'feast') return [`Larder ${m.points} of ${m.target}`, m.points / m.target];
-  if (round.mode === 'hide') return [`${m.out} of ${m.of} free. Next squeak in ${m.squeak}`, m.out / m.of];
+  if (round.mode === 'hide') return [`${m.out} of ${m.of} free${m.of > 1 ? `, ${m.need} needed` : ''}. Next squeak in ${m.squeak}`, m.out / m.of];
   if (round.mode === 'rivals') {
     const [us, them] = round.team === 1 ? [1, 0] : [0, 1];
     return [round.team === null ? `Families ${m.tally[0]} : ${m.tally[1]}, first to ${m.need}` : `You ${m.tally[us]} : ${m.tally[them]} Rivals, first to ${m.need}`, m.tally[us] / m.need];

@@ -464,9 +464,10 @@ def hearth(x, z, deg, w, d, m='castlewall', watts=420):
     bx('coal', 0, 0, -d / 2 + 0.06, w - 1.1, 2.1, 0.1)
     bx('coal', 0, 0, 0, w - 1.1, 0.06, d)
     for i in range(5): misc.tube('barkskin', [at(-0.6 + i * 0.1, 0.16 + (i % 2) * 0.14, -0.2 + i * 0.08), at(0.6 - (i % 3) * 0.12, 0.16 + ((i + 1) % 2) * 0.14, 0.15 - i * 0.06)], 0.085, 8)
-    for i in range(9):
-        u, o = -0.5 + (i * 0.37) % 1.0, -0.18 + (i * 0.23) % 0.36
-        glow.ball('flame', *at(u, 0.32 + (i % 3) * 0.16, o), 0.1 - (i % 3) * 0.022, 8, 2.4)
+    for i in range(16):  # tongues of flame, tall in the middle
+        u, o = -0.62 + (i * 0.383) % 1.24, -0.2 + (i * 0.23) % 0.4
+        t = (1 - abs(u) / 0.75) * (0.55 + (i * 7 % 5) * 0.13)
+        glow.lathe('flame', *at(u, 0.26, o), [(0.001, 0), (0.075, 0.05), (0.085, 0.14), (0.05, 0.3 + t * 0.2), (0.022, 0.42 + t * 0.42), (0.001, 0.5 + t * 0.6)], 7, 0.6, a)
     lamp(*at(0, 0.8, 0.45), watts, (1, 0.46, 0.15), 0.3)
 
 
@@ -621,6 +622,19 @@ def split_rooms(o, tag):
 for o in PLACED:
     vs = o.data.vertices
     o['room'] = room_of(sum((v.co for v in vs), Vector()) / len(vs))
+def refine(o, limit=0.42):
+    """Light is stored per corner, so big flat faces need more corners or they come out in dark patches."""
+    if len(o.data.polygons) > 9000: return
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    for _ in range(3):
+        long = [e for e in bm.edges if e.calc_length() > limit]
+        if not long or len(bm.faces) > 14000: break
+        bmesh.ops.subdivide_edges(bm, edges=long, cuts=1, use_grid_fill=False)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bm.to_mesh(o.data); bm.free()
+
+
+for o in PLACED: refine(o)
 pieces = [q for s in SHAPES for q in split_rooms(s, 's')]
 PROPS = by_room(PLACED + pieces, 'props')
 print('TRIS', {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in PROPS})

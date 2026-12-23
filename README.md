@@ -2,7 +2,7 @@
 
 # The Last Crumb
 
-A rat heist for 1 to 8 friends, on laptops and phones, in the browser. Design: [BUILD_PROMPT.md](BUILD_PROMPT.md).
+A rat heist for 1 to 8 friends, on laptops and phones, in the browser. Five places to rob, five games to play in each. Design: [BUILD_PROMPT.md](BUILD_PROMPT.md).
 
 ## Play
 
@@ -38,13 +38,14 @@ Open http://localhost:8787. To publish your own copy on Cloudflare, run `npx wra
 
 | What | Where |
 |---|---|
-| Speeds, timers, bot levels, power-ups, physics, room layout | `shared/config.js` |
-| Rules | `src/game.js`, bots in `src/bots.js` |
+| Speeds, timers, bot levels, power-ups, physics | `shared/config.js` |
+| Maps: walls, furniture, loot, lamps, fog | `shared/maps.js`, their looks in `tools/blender/` |
+| Rules | `src/game.js`, the five games in `src/modes.js`, bots in `src/bots.js` and `src/ratbot.js` |
 | Online rooms | `src/worker.js` (Cloudflare Worker, one Durable Object per room) |
 | Picture, sound, controls | `client/` |
-| Tests | `npm test` |
+| Tests | `npm test`; `node tools/simulate.mjs` plays whole rounds and shows how often the rats win |
 
-The hotel's light is baked. After moving furniture or walls in `shared/config.js`, run `npm run assets` (needs Blender; the first run downloads about 170 MB into `raw/`).
+The light in every map is baked. After moving furniture or walls in `shared/maps.js`, run `npm run assets -- castle` (or another map; without a name it rebuilds everything). It needs Blender, and the first run downloads about 550 MB into `raw/`.
 
 ## Mac, Windows and Android apps
 

@@ -72,13 +72,13 @@ export const RULES = {
     night: (seconds, rats) => GAMES.hide.night(seconds, rats),
     items: () => [],
     start(game) {
-      game.squeakIn = GAMES.hide.every + 4;
+      game.squeakIn = GAMES.hide.every(game.rats().length) + 4;
     },
     tick(game, dt, rats) {
       game.squeakIn -= dt;
       for (const p of rats) p.heardFor -= dt;
       if (game.squeakIn > 0) return;
-      game.squeakIn = GAMES.hide.every;
+      game.squeakIn = GAMES.hide.every(rats.length);
       const out = rats.filter((p) => p.state === 'free');
       for (const p of out) {
         p.heardFor = GAMES.hide.shown;
@@ -87,8 +87,11 @@ export const RULES = {
       const near = nearest(out, game.gus);
       if (near && !game.gus.target) Object.assign(game.gus, { goal: { x: near.x, z: near.z }, think: 0, pause: 0 });
     },
-    sunrise: (game) => game.end(game.rats().some((p) => p.state !== 'caged') ? 'rats' : 'gus', 'hide'),
-    view: (game) => ({ squeak: Math.ceil(game.squeakIn), out: game.rats().filter((p) => p.state !== 'caged').length, of: game.rats().length }),
+    sunrise(game) {
+      const { out, need } = this.view(game);
+      game.end(out >= need ? 'rats' : 'gus', 'hide');
+    },
+    view: (game) => ({ squeak: Math.ceil(game.squeakIn), out: game.rats().filter((p) => p.state !== 'caged').length, of: game.rats().length, need: GAMES.hide.need(game.rats().length) }),
     // Keep away from Gus, and stroll like everybody else.
     aim(game, p) {
       if (!p.spot || dist(p, p.spot) < 1.2 || dist(game.gus, p.spot) < 6) p.spot = pick(shuffle([...game.map.loot, ...game.map.spawns]).sort((a, b) => dist(game.gus, b) - dist(game.gus, a)).slice(0, 8));

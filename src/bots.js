@@ -102,7 +102,8 @@ function grid(a, r, big) {
   const centre = (i) => ({ x: x0 + ((i % W) + 0.5) * CELL, z: z0 + (Math.floor(i / W) + 0.5) * CELL });
   const open = new Uint8Array(W * H).map((_, i) => +a.isFree(centre(i).x, centre(i).z, r, big));
   const cells = [...open.keys()].filter((i) => open[i]);
-  const g = { W, open, centre, nearest: (p) => cells.reduce((best, i) => (dist(centre(i), p) < dist(centre(best), p) ? i : best), cells[0]) };
+  const own = (p) => Math.floor((p.z - z0) / CELL) * W + Math.floor((p.x - x0) / CELL);
+  const g = { W, open, centre, nearest: (p) => open[own(p)] ? own(p) : cells.reduce((best, i) => (dist(centre(i), p) < dist(centre(best), p) ? i : best), cells[0]) };
   grids.set(key, g);
   return g;
 }
