@@ -710,8 +710,10 @@ for m in ARCH.data.materials: m.node_tree.nodes.remove(m.node_tree.nodes['BAKE']
 bake.target = 'VERTEX_COLORS'
 cy.samples = VSAMPLES
 for o in PROPS:
+    for old in list(o.data.color_attributes): o.data.color_attributes.remove(old)  # some scans bring their own, and that would be exported instead
     a = o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
     o.data.color_attributes.active_color = a
+    o.data.color_attributes.render_color_index = 0
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.bake(type='DIFFUSE')
     v = np.empty(len(a.data) * 4, np.float32); a.data.foreach_get('color', v); v = v.reshape(-1, 4)

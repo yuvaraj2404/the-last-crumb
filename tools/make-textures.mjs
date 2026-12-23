@@ -1,7 +1,8 @@
 // Prepares hotel materials: tints photo textures and prints the hotel's own wallpaper and rugs onto real plaster and carpet.
 import sharp from 'sharp';
 import fs from 'node:fs';
-const S = 1024, src = (n, k) => `raw/textures/${n}_${k}.jpg`;
+const src = (n, k) => { const fine = `raw/textures/2k/${n}_${k}.jpg`; return fs.existsSync(fine) ? fine : `raw/textures/${n}_${k}.jpg`; };
+const S = 1024, sizeOf = (n) => (src(n, 'Diffuse').includes('/2k/') ? 2048 : S);
 const copy = (name, from) => ['nor_gl', 'arm'].forEach((k) => fs.copyFileSync(src(from, k), `raw/tex/${name}_${k}.jpg`));
 const jpg = (img, name) => img.jpeg({ quality: 93 }).toFile(`raw/tex/${name}_Diffuse.jpg`);
 
@@ -13,12 +14,13 @@ const relief = async (name, gain, lift) => {
 
 async function tint(name, from, color, { grey = 1, light = 1, lift = 0 } = {}) {
   copy(name, from);
-  let img = sharp(src(from, 'Diffuse')).resize(S, S);
+  const size = sizeOf(from);
+  let img = sharp(src(from, 'Diffuse')).resize(size, size);
   if (grey) img = img.modulate({ saturation: 1 - grey });
   img = sharp(await img.linear(light, lift).toBuffer());
-  await jpg(img.composite([{ input: { create: { width: S, height: S, channels: 3, background: color } }, blend: 'multiply' }]), name);
+  await jpg(img.composite([{ input: { create: { width: size, height: size, channels: 3, background: color } }, blend: 'multiply' }]), name);
 }
-const plain = async (name, from = name) => (copy(name, from), jpg(sharp(src(from, 'Diffuse')).resize(S, S), name));
+const plain = async (name, from = name) => (copy(name, from), jpg(sharp(src(from, 'Diffuse')).resize(sizeOf(from), sizeOf(from)), name));
 
 function fans(line, width = 1) {
   const R = S / 8;
@@ -78,15 +80,15 @@ async function glossy(name, from, gloss, { light = 1, color = '#ffffff', grey = 
 
 /** Victorian tiles: eight-pointed stars, crosses and a checked border in fired clay colours. */
 async function encaustic() {
-  const T = S / 4, c = { cream: '#e2d3b4', red: '#8d3f2c', blue: '#2c4560', black: '#23262b', ochre: '#b98a45' };
+  const S = 2048, T = S / 4, c = { cream: '#e2d3b4', red: '#8d3f2c', blue: '#2c4560', black: '#23262b', ochre: '#b98a45' };
   let g = `<rect width="${S}" height="${S}" fill="${c.cream}"/>`;
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
     const x = i * T + T / 2, y = j * T + T / 2, odd = (i + j) % 2, sq = (r, a, f) => `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" transform="rotate(${a} ${x} ${y})" fill="${f}"/>`;
     g += sq(T * 0.33, 0, odd ? c.blue : c.red) + sq(T * 0.33, 45, odd ? c.blue : c.red) + sq(T * 0.24, 0, c.cream) + sq(T * 0.24, 45, c.cream) + sq(T * 0.15, 0, c.ochre) + sq(T * 0.15, 45, c.ochre) + `<circle cx="${x}" cy="${y}" r="${T * 0.08}" fill="${c.black}"/>`;
     for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g += `<rect x="${x + dx * T / 2 - T * 0.11}" y="${y + dy * T / 2 - T * 0.11}" width="${T * 0.22}" height="${T * 0.22}" transform="rotate(45 ${x + dx * T / 2} ${y + dy * T / 2})" fill="${c.black}"/>`;
   }
-  for (let i = 0; i <= 16; i++) g += `<path d="M${(i * S) / 16} 0V${S}M0 ${(i * S) / 16}H${S}" stroke="#6b6256" stroke-width="2.5"/>`;
-  const wear = await relief('interior_tiles', 0.3, 178);
+  for (let i = 0; i <= 16; i++) g += `<path d="M${(i * S) / 16} 0V${S}M0 ${(i * S) / 16}H${S}" stroke="#6b6256" stroke-width="4"/>`;
+  const wear = await sharp(await relief('interior_tiles', 0.3, 178)).resize(S, S).toBuffer();
   await jpg(sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}">${g}</svg>`)).composite([{ input: wear, blend: 'multiply' }]), 'encaustic');
   fs.copyFileSync(src('interior_tiles', 'nor_gl'), 'raw/tex/encaustic_nor_gl.jpg');
   const { data, info } = await sharp(src('interior_tiles', 'arm')).resize(S, S).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -133,7 +135,7 @@ await Promise.all([
   plain('castlewall', 'medieval_blocks_03'), glossy('slab', 'medieval_blocks_03', 0.42, { light: 0.72 }), glossy('flagstone', 'monastery_stone_floor', 0.6), plain('cryptwall', 'rough_plaster_brick'), plain('oldbrick', 'castle_brick_02_white'), plain('beamwood', 'dark_wooden_planks'), plain('studded', 'medieval_wood'),
   rug('rugcastle', '#5a1420', '#1c2440', '#c09a4e', '#1a1210'), banner('bannerred', '#6e1622', '#1d2446', '#c79b45'), banner('bannerblue', '#1d2c56', '#6e1622', '#c79b45'),
   // garden
-  encaustic(), water(), glossy('terrazzo', 'terrazzo_tiles', 0.5), glossy('brickfloor', 'herringbone_brick', 0.7, { light: 1.35 }), tint('mossbrick', 'mossy_brick', '#ffffff', { grey: 0.15, light: 2.2, lift: 6 }), plain('soil', 'forest_leaves_02'), plain('stucco', 'white_stucco'),
+  encaustic(), water(), glossy('terrazzo', 'terrazzo_tiles', 1.25, { light: 1.15 }), glossy('brickfloor', 'herringbone_brick', 0.7, { light: 1.35 }), tint('mossbrick', 'mossy_brick', '#ffffff', { grey: 0.15, light: 2.2, lift: 6 }), plain('soil', 'forest_leaves_02'), plain('stucco', 'white_stucco'),
   // works
   glossy('epoxy', 'concrete_floor_worn_001', 0.45, { light: 1.25 }), glossy('dairytile', 'interior_tiles', 0.6, { grey: 0.85, light: 1.12, color: '#e8f1ee' }), glossy('steelfloor', 'metal_plate', 0.75, { grey: 0.6, light: 1.2 }), plain('factorybrick', 'factory_brick'), tint('creambrick', 'painted_brick', '#e9dfc2', { light: 1.35 }), tint('mintbrick', 'painted_brick', '#7fae9b', { light: 1.3 }), plain('concretewall', 'concrete_wall_006'), plain('corrugated', 'corrugated_iron'), plain('bluemetal', 'blue_metal_plate'), plain('rust', 'rusty_metal_02'),
   // wharf

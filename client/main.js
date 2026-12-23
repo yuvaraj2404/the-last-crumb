@@ -213,6 +213,7 @@ function drawLobby() {
     b.setAttribute('aria-checked', lobby[key] === b.getAttribute(attr));
     b.disabled = !host;
   }
+  $('#roomplace').textContent = `${MAPS[lobby.map].name}, room`;
   $('#maphint').textContent = MAPS[lobby.map].hint + '.';
   $('#modename').textContent = GAMES[lobby.mode].name;
   $('#modeplan').replaceChildren(...GAMES[lobby.mode].plan.map((line) => {
@@ -540,6 +541,7 @@ function play(dt) {
   // camera and light
   if (isGus) view.gusEyes(dt, me, input.yaw, input.pitch, stun > 0, s.g[4]);
   else view.followRat(dt, body, input.yaw, input.pitch, me.snap, flags & F.CARRY ? 1.1 : 0);
+  view.open(dt);
   me.snap = false;
   view.torch(g.x, 2.8, g.z, g.yaw, isGus ? input.pitch : -0.28, !isGus);
   view.world.update(dt, 1 - s.left / round.night, round.twist !== 'blackout' ? 0 : isGus ? 1 : 0.86, me); // rats see better in the dark
@@ -562,7 +564,7 @@ function play(dt) {
   hud.caged(caged || (s.cr > 0 && !isGus && dist(me, round.cage) < CAGE.rescueRange), caged ? (latest().r.every((r) => !(round.friends[r[0]] && !(r[4] & F.CAGED))) ? 'You are wriggling out…' : `${press}, or wait for a friend.`) : 'Freeing your friend…', s.cr);
   $('#caged h3').textContent = caged ? 'Caged!' : 'Hold on';
   hud.wobble(s.w > 0.02, s.w);
-  hud.markers(isGus || caged ? [] : signs(now), view.camera, input.touch ? 0.3 : -0.62);
+  hud.markers(isGus || caged || view.opening ? [] : signs(now), view.camera, input.touch ? 0.3 : -0.62);
   audio.music(s.ph === 'cake' ? 'cake' : near < (audio.mode === 'chase' ? 9 : 6.5) && !caged ? 'chase' : 'sneak');
 }
 

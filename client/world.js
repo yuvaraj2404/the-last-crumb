@@ -1,38 +1,25 @@
 import * as THREE from 'three';
 import { grainTexture } from './effects.js';
+import { skyWindow } from './sky.js';
 
-/** What is behind the windows, by night and at sunrise: sky colours from top to bottom, dark shapes on the horizon, out-of-focus lights. */
-const VIEWS = {
-  hotel: { night: ['#04060d', '#0a1122', '#1c2233'], day: ['#33476f', '#c98a6a', '#ffcf8d'], land: ['#070a12', '#4d3a40'], high: 90, lights: ['#ffb35a', '#ffd9a0', '#ff8a4a', '#9fc4ff', '#ffc46b'], many: 46 },
-  castle: { night: ['#05070f', '#0d1830', '#2a3a58'], day: ['#3a4a70', '#d08a62', '#ffd296'], land: ['#04060a', '#3a2f38'], high: 60, lights: ['#ffb35a', '#ff9a4a'], many: 7, moon: true },
-  garden: { night: ['#060b18', '#11223c', '#25405a'], day: ['#4a6a94', '#e0a27e', '#ffdca4'], land: ['#04090a', '#2c3a34'], high: 150, lights: ['#cfe4ff', '#a8c8ff'], many: 5, moon: true },
-  works: { night: ['#070809', '#14171c', '#3a2f28'], day: ['#4a5262', '#b98a72', '#f5c48e'], land: ['#050506', '#3c3436'], high: 130, lights: ['#ffcf7a', '#ff9a3a', '#ff5a3a', '#fff0d0'], many: 26 },
-  wharf: { night: ['#03070d', '#081a26', '#123240'], day: ['#2f5068', '#c88f72', '#ffd49a'], land: ['#020608', '#24343c'], high: 20, lights: ['#ffb35a', '#ffd9a0', '#7fe0d0'], many: 14, moon: true },
-};
-function outside(look, night) {
+/** The hotel's windows show out-of-focus city lights, painted on the glass; the other maps look out at a dome (sky.js). */
+function outside(night) {
   const c = document.createElement('canvas');
   [c.width, c.height] = [256, 416];
   const g = c.getContext('2d'), sky = g.createLinearGradient(0, 0, 0, 416);
-  (night ? look.night : look.day).forEach((col, i) => sky.addColorStop(i / 2, col));
+  (night ? ['#04060d', '#0a1122', '#1c2233'] : ['#33476f', '#c98a6a', '#ffcf8d']).forEach((col, i) => sky.addColorStop(i / 2, col));
   g.fillStyle = sky;
   g.fillRect(0, 0, 256, 416);
   const rnd = (i) => Math.abs(Math.sin(i * 91.7) * 9371.3) % 1;
-  if (look.moon && night) {
-    g.filter = 'blur(3px)';
-    const halo = g.createRadialGradient(176, 92, 4, 176, 92, 90);
-    [[0, 'rgba(235,243,255,1)'], [0.2, 'rgba(225,236,255,.9)'], [0.24, 'rgba(150,180,230,.3)'], [1, 'rgba(120,150,210,0)']].forEach(([at, c]) => halo.addColorStop(at, c));
-    g.fillStyle = halo;
-    g.fillRect(0, 0, 256, 260);
-  }
   g.filter = 'blur(7px)';
-  g.fillStyle = look.land[night ? 0 : 1];
-  for (let i = 0; i < 8; i++) g.fillRect(i * 36 - 14, 340 - look.high + rnd(i) * look.high, 34, 400);
+  g.fillStyle = night ? '#070a12' : '#4d3a40';
+  for (let i = 0; i < 8; i++) g.fillRect(i * 36 - 14, 250 + rnd(i) * 90, 34, 300);
   g.filter = 'blur(2px)';
   g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < look.many; i++) {
+  for (let i = 0; i < 46; i++) {
     const r = 5 + rnd(i + 40) * 11;
     g.globalAlpha = (night ? 0.5 : 0.12) * (0.3 + rnd(i + 9) * 0.7);
-    g.fillStyle = look.lights[i % look.lights.length];
+    g.fillStyle = ['#ffb35a', '#ffd9a0', '#ff8a4a', '#9fc4ff', '#ffc46b'][i % 5];
     g.beginPath();
     g.arc(rnd(i) * 256, 262 + rnd(i + 77) * 150, r, 0, 7);
     g.fill();
@@ -126,10 +113,14 @@ export function createWorld(scene, renderer, portraits, map, file) {
   shared.uGrain.value ??= grainTexture();
   const { rooms, roomAt } = map, VISIBLE = visible(map), root = new THREE.Group();
   scene.add(root);
-  const windowMat = new THREE.MeshBasicMaterial({ map: outside(VIEWS[map.id], true) }), dawnMat = new THREE.MeshBasicMaterial({ map: outside(VIEWS[map.id], false), transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  // Air between here and there: far walls lose contrast, which is what makes a room look deep.
+  const [hazeColor, thick] = map.haze, haze = new THREE.Color(hazeColor), dawnHaze = new THREE.Color(0xffb98a).multiplyScalar(0.35);
+  scene.fog = new THREE.FogExp2(hazeColor, thick);
+  const dome = skyWindow(map.id), windowMat = dome ?? new THREE.MeshBasicMaterial({ map: outside(true) }), dawnMat = new THREE.MeshBasicMaterial({ map: dome ? null : outside(false), transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const special = {
     window: windowMat,
     flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.6, 0.9), toneMapped: false }),
+    tube: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 3, 3.2), toneMapped: false }),
     ember: glowFromInside(),
     void: new THREE.MeshBasicMaterial({ color: 0x050403 }),
     glass: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.03, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
@@ -142,7 +133,7 @@ export function createWorld(scene, renderer, portraits, map, file) {
     if (room) sorted.push([o, room]);
     if (special[name]) {
       o.material = special[name];
-      if (name === 'window') extra.push([o, new THREE.Mesh(o.geometry, dawnMat)]);
+      if (name === 'window' && !dome) extra.push([o, new THREE.Mesh(o.geometry, dawnMat)]);
       return;
     }
     if (o.material.transparent && !room) return void (o.material = special.glass);
@@ -232,7 +223,8 @@ export function createWorld(scene, renderer, portraits, map, file) {
     /** Gives everything back: phones cannot hold two maps. */
     dispose() {
       scene.remove(root);
-      const gone = new Set([file.light, windowMat.map, dawnMat.map]);
+      const gone = new Set([file.light, windowMat.map, dawnMat.map].filter(Boolean));
+      dome?.userData.free();
       root.traverse((o) => {
         o.geometry?.dispose();
         o.shadow?.map?.dispose();
@@ -261,6 +253,9 @@ export function createWorld(scene, renderer, portraits, map, file) {
       special.flame.color.setRGB(5, 2.6, 0.9).multiplyScalar(0.9 + Math.sin(clock * 13) * 0.07 + Math.sin(clock * 31) * 0.05);
       for (const l of lamps) l.intensity = l.userData.power * lit * flicker;
       dawnMat.opacity = late;
+      if (dome) dome.uniforms.uLate.value = late;
+      special.tube.color.setRGB(2.6, 3, 3.2).multiplyScalar(lit > 0.5 || Math.sin(clock * 47) > 0.92 ? 1 : 0.02); // strip lights die in a blackout, with a flicker
+      scene.fog.color.copy(haze).multiplyScalar(0.1 + 0.9 * lit).lerp(dawnHaze, late * 0.5 * lit);
       for (const m of pictures) m.color.setScalar(0.8 * lit);
       fill.intensity = 0.35 * (1 - dark * 0.85);
       key.intensity = 0.7 * (1 - dark * 0.9);

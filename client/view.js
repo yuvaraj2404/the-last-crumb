@@ -51,6 +51,7 @@ export async function createView(canvas, phone, play, portraits) {
     renderer.setSize(w, h, false);
     composer?.setPixelRatio(ratio);
     composer?.setSize(w, h);
+    lensPass?.uniforms.uPixel.value.set(1 / (w * ratio), 1 / (h * ratio));
     mirror?.setSize(Math.ceil((w * ratio) / 2), Math.ceil((h * ratio) / 2));
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -216,6 +217,7 @@ export async function createView(canvas, phone, play, portraits) {
   }
 
   let clock = 0, trauma = 0;
+  let opening = 1; // 0..1: a round begins with a look at the cake
   const cam = { dist: 2.2, x: 0, z: 0, under: 0, bulk: 0, up: 0.4, eye: 3.1, roll: 0 };
 
   return {
@@ -260,6 +262,7 @@ export async function createView(canvas, phone, play, portraits) {
       hand.visible = info?.role === 'gus';
       shine.uWax.value = info?.twist === 'wax' ? 1 : 0;
       trauma = 0;
+      opening = info && !calm ? 0 : 1;
       showCrumbs(0);
       showPuddles(0);
       crown.visible = false;
@@ -413,6 +416,18 @@ export async function createView(canvas, phone, play, portraits) {
       hand.visible = false;
       this.lens(60);
     },
+
+    /** The first two seconds of a round: a sweep past the cake, then a cut to your own eyes. */
+    open(dt) {
+      if (opening >= 1) return;
+      opening = Math.min(1, opening + dt / 2);
+      const { x, z } = map.cake, a = 0.5 + opening * 0.55;
+      camera.position.set(x + Math.sin(a) * 4.6, 2.3 - opening * 1.2, z + Math.cos(a) * 4.6);
+      camera.lookAt(x, 1.35, z);
+      camera.updateMatrixWorld();
+      world.cull(camera.position);
+    },
+    get opening() { return opening < 1; },
 
     /** Shakes the camera. strong: 0..1; the farther from (x, z), the weaker. Not for people who asked for less motion. */
     kick(strong, x, z) {

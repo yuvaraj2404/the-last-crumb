@@ -20,17 +20,17 @@ function soft(lumpy) {
 
 /** Dust in the air, smoke puffs and light falling through the windows. */
 export function createEffects(scene, phone) {
-  const smokeMap = soft(true), glowMap = soft(false), uniforms = { uTime: { value: 0 }, uEye: { value: new THREE.Vector3() }, uLight: { value: 1 }, uScale: { value: 500 }, map: { value: glowMap } };
+  const smokeMap = soft(true), glowMap = soft(false), uniforms = { uTint: { value: new THREE.Color(1, 0.8, 0.52) }, uRise: { value: -0.012 }, uTime: { value: 0 }, uEye: { value: new THREE.Vector3() }, uLight: { value: 1 }, uScale: { value: 500 }, map: { value: glowMap } };
 
   // ---------- dust: one box of specks that wraps around the camera ----------
   const N = phone ? 110 : 320, spots = new Float32Array(N * 3);
   for (let i = 0; i < N * 3; i++) spots[i] = Math.random() * 7;
   const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(spots, 3)), new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float uTime, uScale; uniform vec3 uEye; varying float vA;
+    vertexShader: `uniform float uTime, uScale, uRise; uniform vec3 uEye; varying float vA;
       void main() {
         float s = fract(position.x * 7.31 + position.z * 3.17);
-        vec3 p = position + vec3(sin(uTime * 0.21 + s * 40.0) * 0.3 + uTime * 0.03, sin(uTime * 0.17 + s * 23.0) * 0.25 - uTime * 0.012, cos(uTime * 0.19 + s * 31.0) * 0.3);
+        vec3 p = position + vec3(sin(uTime * 0.21 + s * 40.0) * 0.3 + uTime * 0.03, sin(uTime * 0.17 + s * 23.0) * 0.25 + uTime * uRise * (0.6 + s), cos(uTime * 0.19 + s * 31.0) * 0.3);
         p = uEye - 3.5 + mod(p - uEye + 3.5, 7.0);
         vec4 v = viewMatrix * vec4(p, 1.0);
         float d = length(v.xyz);
@@ -38,8 +38,8 @@ export function createEffects(scene, phone) {
         gl_PointSize = clamp((0.006 + 0.007 * s) * uScale / max(d, 0.2), 1.5, 14.0);
         gl_Position = projectionMatrix * v;
       }`,
-    fragmentShader: `uniform sampler2D map; uniform float uLight; varying float vA;
-      void main() { gl_FragColor = vec4(vec3(1.0, 0.8, 0.52) * 0.55, texture2D(map, gl_PointCoord).a * vA * uLight); }`,
+    fragmentShader: `uniform sampler2D map; uniform float uLight; uniform vec3 uTint; varying float vA;
+      void main() { gl_FragColor = vec4(uTint * 0.55, texture2D(map, gl_PointCoord).a * vA * uLight); }`,
   }));
   dust.frustumCulled = false;
   scene.add(dust);
@@ -97,14 +97,50 @@ export function createEffects(scene, phone) {
     scene.add(s);
     return { s, v: new THREE.Vector3(), age: 1, life: 1, size: 1, strong: 1 };
   });
-  let next = 0, light = 1;
+  let next = 0, light = 1, steam = [], steamIn = 0;
+
+  // ---------- low fog that hangs over water and cold stone ----------
+  const mist = Array.from({ length: 5 }, (_, i) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeMap, transparent: true, depthWrite: false, opacity: 0.1, color: 0xb8ccd8, rotation: i * 1.3 }));
+    s.visible = false;
+    scene.add(s);
+    return s;
+  });
+
+  // ---------- blossom that keeps falling around the camera ----------
+  const FALL = phone ? 26 : 70, petals = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.075, 0.05), new THREE.MeshStandardMaterial({ color: 0xffb9c8, roughness: 0.7, side: THREE.DoubleSide }), FALL);
+  const leaf = new THREE.Object3D(), seeds = Array.from({ length: FALL }, () => [Math.random() * 9, Math.random() * 5, Math.random() * 9, Math.random() * 6]);
+  petals.frustumCulled = petals.visible = false;
+  scene.add(petals);
+  const wrap = (v, n) => ((v % n) + n) % n;
+  function fall(eye) {
+    const t = uniforms.uTime.value;
+    seeds.forEach(([x, y, z, s], i) => {
+      const px = eye.x - 4.5 + wrap(x + t * 0.12 + Math.sin(t * 0.7 + s) * 0.3 - eye.x + 4.5, 9), pz = eye.z - 4.5 + wrap(z + Math.cos(t * 0.5 + s * 2) * 0.3 - eye.z + 4.5, 9);
+      leaf.position.set(px, wrap(y - t * (0.22 + s * 0.02), 5), pz);
+      leaf.rotation.set(t * 1.1 + s, t * 0.8 + s * 3, Math.sin(t + s));
+      leaf.updateMatrix();
+      petals.setMatrixAt(i, leaf.matrix);
+    });
+    petals.instanceMatrix.needsUpdate = true;
+  }
 
   return {
     setMap(map) {
       shafts.geometry.dispose();
       shafts.geometry = beamsOf(map);
+      steam = map.steam ?? [];
+      const embers = map.air === 'embers';
+      uniforms.uTint.value.setRGB(...(embers ? [3.2, 1.1, 0.3] : map.air === 'petals' ? [0.6, 0.75, 1] : [1, 0.8, 0.52]));
+      uniforms.uRise.value = embers ? 0.16 : -0.012;
+      petals.visible = map.air === 'petals';
+      mist.forEach((s, i) => {
+        const at = map.mist?.[i];
+        s.visible = !!at;
+        if (at) s.position.set(at[0], at[2] * 0.12, at[1]), (s.userData.size = at[2]);
+      });
     },
-    unseen: [dust, beam], // too faint to be worth drawing in the floor mirror
+    unseen: [dust, beam, ...mist], // too faint to be worth drawing in the floor mirror
     /** strong: 0 = off. */
     beam(from, to, strong) {
       beam.position.copy(from);
@@ -132,6 +168,20 @@ export function createEffects(scene, phone) {
       uniforms.uLight.value = 0.15 + 0.85 * lit;
       uniforms.uScale.value = innerHeight / Math.tan((camera.fov * Math.PI) / 360);
       beamColor.value.lerpColors(night, dawn, late);
+      if (petals.visible) fall(camera.position);
+      const slow = uniforms.uTime.value;
+      mist.forEach((s, i) => {
+        if (!s.visible) return;
+        s.scale.set(s.userData.size * 1.5, s.userData.size * 0.42, 1).multiplyScalar(1 + Math.sin(slow * 0.2 + i) * 0.12);
+        s.material.rotation = Math.sin(slow * 0.05 + i) * 0.2;
+        // Fades when you walk into it, so that nothing pops
+        s.material.opacity = 0.13 * (0.15 + 0.85 * lit) * Math.min(1, s.position.distanceTo(camera.position) / s.userData.size);
+      });
+      if (steam.length && (steamIn -= dt) <= 0) {
+        steamIn = 0.45;
+        const [x, y, z] = steam[Math.floor(Math.random() * steam.length)];
+        if (Math.hypot(x - camera.position.x, z - camera.position.z) < 15) this.puff(x, y, z, 0xf2f4f5, 1, 0.9, 0.16);
+      }
       for (const p of puffs) {
         if (!p.s.visible) continue;
         const t = (p.age += dt / p.life);
@@ -174,13 +224,26 @@ export function grainTexture() {
 
 /** The last touch on a computer screen: darker corners and a little film grain. */
 export const LENS = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uPixel: { value: new THREE.Vector2(1 / 1280, 1 / 720) } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uPixel; varying vec2 vUv;
     float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
       vec2 d = vUv - 0.5;
+      // A real lens bends red and blue a little differently towards the corners.
+      vec2 split = d * dot(d, d) * 0.006;
+      c.r = texture2D(tDiffuse, vUv + split).r;
+      c.b = texture2D(tDiffuse, vUv - split).b;
+      // Crisp: push every pixel away from its neighbours, but never past the brightest or darkest of them.
+      vec3 n = texture2D(tDiffuse, vUv + vec2(0.0, uPixel.y)).rgb, s = texture2D(tDiffuse, vUv - vec2(0.0, uPixel.y)).rgb, e = texture2D(tDiffuse, vUv + vec2(uPixel.x, 0.0)).rgb, w = texture2D(tDiffuse, vUv - vec2(uPixel.x, 0.0)).rgb;
+      vec3 lo = min(c.rgb, min(min(n, s), min(e, w))), hi = max(c.rgb, max(max(n, s), max(e, w)));
+      c.rgb = clamp(c.rgb + (c.rgb * 4.0 - n - s - e - w) * 0.22, lo, hi);
+      // Film grade: cool shadows, warm lights, a little less colour in the dark, deeper blacks.
+      float lum = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      c.rgb = mix(vec3(lum), c.rgb, 0.8 + 0.24 * smoothstep(0.03, 0.4, lum));
+      c.rgb *= mix(vec3(0.93, 1.0, 1.06), vec3(1.035, 1.0, 0.955), smoothstep(0.05, 0.6, lum));
+      c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), 0.32);
       c.rgb *= 1.0 - 0.3 * smoothstep(0.12, 0.62, dot(d, d) * 1.25);
       c.rgb += (hash(gl_FragCoord.xy + fract(uTime) * 517.0) - 0.5) * 0.022;
       gl_FragColor = c;

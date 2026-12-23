@@ -83,21 +83,21 @@ export const TWISTS = {
 
 // The five games. The rules are in src/modes.js; every one can be played on every map.
 export const GAMES = {
-  heist: { plan: ["Walk: you look like any other rat. Running or dragging gives you away.", "Drag: bring everything on the list to a rat hole. Heavy things need friends.", "Crumbs: golden ones give power-ups. Stand by the cage to free a friend.", "Cake: it comes last. Rush it and it topples."], name: 'Cake Heist', hint: 'Steal everything on the list, then the wedding cake.', rat: 'Steal everything on the list, then bring the cake home.', gus: 'Stop the rats from getting the cake into a rat hole.' },
+  heist: { plan: ["Walk: You look like any other rat. Running or dragging gives you away.", "Drag: Bring everything on the list to a rat hole. Heavy things need friends.", "Crumbs: Golden ones give power-ups. Stand by the cage to free a friend.", "Cake: It comes last. Rush it and it topples."], name: 'Cake Heist', hint: 'Steal everything on the list, then the wedding cake.', rat: 'Steal everything on the list, then bring the cake home.', gus: 'Stop the rats from getting the cake into a rat hole.' },
   feast: {
-    plan: ["Fetch: everything you take home counts, and new loot keeps appearing.", "Choose: a ring is worth 1, a marble bust 3, but heavy things need friends.", "Hurry: fill the larder before the sun comes up."],
+    plan: ["Fetch: Everything you take home counts, and new loot keeps appearing.", "Choose: A ring is worth 1, a marble bust 3, but heavy things need friends.", "Hurry: Fill the larder before the sun comes up."],
     name: 'Midnight Feast', hint: 'Loot never runs out. Fill the larder before sunrise.', rat: 'Loot keeps coming. Heavy things are worth more. Fill the larder before sunrise.', gus: 'Loot keeps coming. Do not let the rats fill their larder.',
     target: (rats, level) => Math.round((6 + 4 * rats) * { easy: 0.8, normal: 1, hard: 1, human: 1.1 }[level]),
   },
   hide: {
-    plan: ["Blend: walk like the ordinary rats and stay near them.", "Squeak: every 16 seconds you squeak, and Gus hears where you are.", "Help: a caged friend can be freed. One free rat at sunrise is enough."],
+    plan: ["Blend: Walk like the ordinary rats and stay near them.", "Squeak: Every 16 seconds you squeak, and Gus hears where you are.", "Help: A caged friend can be freed. One free rat at sunrise is enough."],
     name: 'Hide and Squeak', hint: 'Survive until sunrise. Everybody squeaks now and then.', rat: 'Blend in and survive until sunrise. Now and then you cannot help but squeak.', gus: 'Cage every rat before sunrise. Listen for the squeaks.',
     every: 16, shown: 2, night: (seconds, rats) => Math.round(100 + 10 * rats),
   },
   crown: {
-    plan: ["Grab: walk over the crown to put it on. Your time only counts while you wear it.", "Steal: press the grab button next to the king.", "Run: everybody can see the crown, Gus too. First to 40 seconds wins, or 45 if you are alone."],
+    plan: ["Grab: Walk over the crown to put it on. Your time only counts while you wear it.", "Steal: Press the grab button next to the king.", "Run: Everybody can see the crown, Gus too. First to 40 seconds wins, or 45 if you are alone."],
     name: 'King Rat', hint: 'Every rat for itself. Keep the crown the longest.', rat: 'Every rat for itself. Grab the crown and keep it. Press the button next to the king to steal it.', gus: 'The king wears a crown that even you can see. Catch the king.',
     target: (rats) => (rats < 2 ? 45 : 40), range: 0.8, reach: 1.5, safe: 2.5,
   },
-  rivals: { target: (rats) => (rats < 3 ? 5 : rats < 5 ? 7 : 10), plan: ["Split: two families, each with its own rat hole. A bot cousin fills an empty place.", "Drag: loot counts for the hole it ends up in. You can pull it out of their paws.", "Win: new loot keeps turning up. First family to the target wins."], name: 'Rival Families', hint: 'Two families, one building. Most loot wins.', rat: 'Two families. Drag loot to your own hole, or take it from the others.', gus: 'Two families are robbing you at once. Stop them both.' },
+  rivals: { target: (rats) => (rats < 3 ? 5 : rats < 5 ? 7 : 10), plan: ["Split: Two families, each with its own rat hole. A bot cousin fills an empty place.", "Drag: Loot counts for the hole it ends up in. You can pull it out of their paws.", "Win: New loot keeps turning up. First family to the target wins."], name: 'Rival Families', hint: 'Two families, one building. Most loot wins.', rat: 'Two families. Drag loot to your own hole, or take it from the others.', gus: 'Two families are robbing you at once. Stop them both.' },
 };

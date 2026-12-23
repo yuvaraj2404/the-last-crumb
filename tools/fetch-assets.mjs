@@ -16,6 +16,8 @@ export const MODELS = 'street_rat wooden_broom Chandelier_03 Chandelier_01 round
 export const TEXTURES = 'herringbone_parquet checkered_pavement_tiles long_white_tiles interior_tiles old_wood_floor wooden_panels red_brick_03 velour_velvet rough_linen dirty_carpet quatrefoil_jacquard_fabric painted_plaster_wall marble_01 wood_table_001'.split(' ').concat(
   'castle_brick_07 medieval_blocks_03 slate_floor_02 monastery_stone_floor stone_floor dark_wooden_planks medieval_wood castle_brick_02_white rough_plaster_brick floor_pattern_01 terrazzo_tiles herringbone_brick mossy_brick forest_leaves_02 white_stucco painted_brick factory_brick concrete_floor_worn_001 dirty_tiles metal_plate blue_metal_plate corrugated_iron concrete_wall_006 weathered_brown_planks brown_planks_03 old_planks_02 dark_planks cobblestone_floor_08 raw_plank_wall plaster_stone_wall_01 rusty_metal_02'.split(' '),
 );
+// Floors, seen from a rat's height: these come in double size for computers.
+const FINE = 'herringbone_parquet checkered_pavement_tiles interior_tiles old_wood_floor marble_01 medieval_blocks_03 monastery_stone_floor terrazzo_tiles herringbone_brick concrete_floor_worn_001 metal_plate dark_wooden_planks cobblestone_floor_08'.split(' ');
 const GUS = 'https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/';
 const AVATAR = 'Assets/Avatars/Professions/Construction_Male_05/', ANIM = 'Assets/Animations/all_animations_max_motextr_';
 
@@ -29,6 +31,7 @@ await Promise.all([
   ...TEXTURES.map(async (id) => {
     const f = await api(id);
     for (const k of ['Diffuse', 'nor_gl', 'arm']) if (f[k]) jobs.push([`raw/textures/${id}_${k}.jpg`, f[k]['1k'].jpg.url, f[k]['1k'].jpg.md5]);
+    if (FINE.includes(id)) for (const k of ['Diffuse', 'nor_gl']) jobs.push([`raw/textures/2k/${id}_${k}.jpg`, f[k]['2k'].jpg.url, f[k]['2k'].jpg.md5]);
   }),
   api('ballroom').then((f) => jobs.push(['raw/ballroom.hdr', f.hdri['1k'].hdr.url, f.hdri['1k'].hdr.md5])),
 ]);

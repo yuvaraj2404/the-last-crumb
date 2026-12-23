@@ -3,6 +3,7 @@
 // props: r = round, w/d = box. low = rats can run underneath, only Gus and tall loot are blocked. sight = hides rats from Gus.
 // homes: two rat holes at opposite ends, so Gus cannot win by standing in front of one.
 // lamps: where each room's main light hangs, its colour and strength (moving things are lit by these, the rest is baked in Blender).
+// haze = colour and thickness of the air; air = what floats in it; mist = [x, z, size] of low fog; steam = [x, y, z] where it rises.
 // After changing walls, props or windows run `npm run assets -- <map>`.
 export const DOOR_W = 2.6;
 export const WALL_T = 0.4;
@@ -14,6 +15,7 @@ const homes = (...list) => list.map(([x, z]) => ({ x, z, r: 1.4 }));
 export const MAPS = {
   hotel: {
     name: 'Grand Marigold Hotel', hint: 'Chandeliers, velvet and six dinner tables to hide under', main: 'ballroom',
+    haze: [0x2a2018, 0.012], air: 'dust',
     bounds: { x0: -20, x1: 20, z0: -14, z1: 14 }, height: 6.4, door: 4.1,
     rooms: [
       { id: 'lobby', x0: -20, x1: -8, z0: -14, z1: 4 },
@@ -66,6 +68,8 @@ export const MAPS = {
 
   castle: {
     name: 'Castle Crumbleton', hint: 'Torchlight, stone and long feasting tables', main: 'greathall',
+    haze: [0x2b2119, 0.02], air: 'embers', steam: [],
+    mist: [[-15, 7, 5], [-18, 10, 4], [-12, 4, 4], [-17, 4, 4]],
     bounds: { x0: -21, x1: 21, z0: -13, z1: 13 }, height: 7.4, door: 4.1,
     rooms: [
       { id: 'chapel', x0: -21, x1: -9, z0: -13, z1: 1 },
@@ -119,6 +123,8 @@ export const MAPS = {
 
   garden: {
     name: 'The Winter Garden', hint: 'A moonlit glasshouse full of leaves and water', main: 'palmhouse',
+    haze: [0x1b2a36, 0.014], air: 'petals',
+    mist: [[1, -9.4, 3.4], [15, -9, 4], [17, -4, 3.4]],
     bounds: { x0: -20, x1: 20, z0: -14, z1: 14 }, height: 7.8, door: 4.1,
     rooms: [
       { id: 'orchids', x0: -20, x1: -9, z0: -14, z1: -2 },
@@ -172,6 +178,8 @@ export const MAPS = {
 
   works: {
     name: 'The Old Cheese Works', hint: 'Copper vats, cold stores and the smell of home', main: 'vats',
+    haze: [0x2c2a26, 0.013], air: 'dust', steam: [[-1.8, 3.3, -9.6], [3.2, 3.3, -9.6], [8.2, 3.3, -9.6], [-15.6, 0.5, 5.2]],
+    mist: [[-14, -8, 4], [-18, -5, 4], [-10, -3.4, 3.4]],
     bounds: { x0: -22, x1: 22, z0: -12, z1: 12 }, height: 7, door: 4.1,
     rooms: [
       { id: 'cold', x0: -22, x1: -6, z0: -12, z1: -1 },
@@ -225,6 +233,8 @@ export const MAPS = {
 
   wharf: {
     name: "Smugglers' Wharf", hint: 'Lanterns, a hidden boat and dark water', main: 'boathouse',
+    haze: [0x1d2a2c, 0.022], air: 'dust',
+    mist: [[-11.6, -6.8, 5], [-9, -9, 4], [-14, -4.6, 4], [-6, -4, 3.6], [0.5, 9, 4]],
     bounds: { x0: -20, x1: 20, z0: -14, z1: 14 }, height: 7.2, door: 4.1,
     rooms: [
       { id: 'boathouse', x0: -20, x1: 3, z0: -14, z1: 3 },
