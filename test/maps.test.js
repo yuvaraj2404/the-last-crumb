@@ -50,6 +50,7 @@ for (const id of Object.keys(MAPS)) {
       ok(Math.abs(p.x - x) > hx + (w.axis === 'x' ? 0.9 : 1.2) || Math.abs(p.z - z) > hz + (w.axis === 'x' ? 1.2 : 0.9), `${p.kind} at ${at(p)} blocks the door at ${x}, ${z}`);
     }
     for (const r of a.rooms) ok(a.lamps[r.id], `no lamp in ${r.id}`);
+    ok(a.loot.filter((p) => a.homes.every((h) => Math.hypot(p.x - h.x, p.z - h.z) > 7)).length >= 10, 'too few loot spots away from the holes');
     const far = Math.hypot(a.homes[0].x - a.homes[1].x, a.homes[0].z - a.homes[1].z);
     ok(far > 25, `homes are only ${far} apart`);
     assert.equal(bad.join('\n'), '');

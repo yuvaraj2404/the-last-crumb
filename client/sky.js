@@ -58,15 +58,21 @@ function paint(place, part, night) {
     for (const [dx, dy, r] of [[-5, -3, 4.5], [4, 4, 3.6], [2, -8, 2.6], [-8, 6, 2.4]]) g.beginPath(), g.arc(x + dx, y + dy, r, 0, 7), g.fill();
   }
   if (!night) glow(0.5 * W, up(3), 620, [[0, 'rgba(255,244,214,1)'], [0.06, 'rgba(255,232,180,.9)'], [0.3, 'rgba(255,190,120,.4)'], [1, 'rgba(255,170,110,0)']]);
-  // Long soft clouds
-  g.filter = 'blur(9px)';
+  // Long soft clouds. Gradients instead of a blur filter, which iPhones do not have.
+  const [r0, g0, b0] = night ? [1, 3, 5].map((i) => parseInt(part.sky[3].slice(i, i + 2), 16)) : [255, 241, 220], wisp = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  [[0, 1], [0.35, 0.72], [0.7, 0.2], [1, 0]].forEach(([at, a]) => wisp.addColorStop(at, `rgba(${r0},${g0},${b0},${a})`));
+  g.fillStyle = wisp;
   for (let i = 0; i < place.clouds; i++) {
     const x = rnd() * W, y = up(8 + rnd() * 40), w = 90 + rnd() * 260;
     g.globalAlpha = night ? 0.1 + rnd() * 0.12 : 0.2 + rnd() * 0.25;
-    g.fillStyle = night ? part.sky[3] : '#fff1dc';
-    for (const at of [x, x - W, x + W]) for (let k = 0; k < 4; k++) g.beginPath(), g.ellipse(at + (k - 1.5) * w * 0.22, y + Math.sin(k * 2 + i) * 7, w * 0.3, 7 + (k % 2) * 7, 0, 0, 7), g.fill();
+    for (const at of [x, x - W, x + W]) for (let k = 0; k < 4; k++) {
+      g.save();
+      g.translate(at + (k - 1.5) * w * 0.22, y + Math.sin(k * 2 + i) * 7);
+      g.scale(w * 0.42, 16 + (k % 2) * 12);
+      g.fillRect(-1, -1, 2, 2);
+      g.restore();
+    }
   }
-  g.filter = 'none';
   g.globalAlpha = 1;
   // Layers of land, each a little closer and darker
   part.hills.forEach(([color, high, rough, kind], layer) => {

@@ -349,7 +349,7 @@ function openView(x, z) {
   };
   let best = 0, score = -1;
   for (let a = 0; a < Math.PI * 2; a += Math.PI / 12) {
-    const s = 2 * free(a + Math.PI, 2.4) + free(a, 7);
+    const s = 0.8 * free(a + Math.PI, 2.4) + free(a, 7);
     if (s > score) (score = s), (best = a);
   }
   return best;

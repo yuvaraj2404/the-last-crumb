@@ -215,7 +215,7 @@ input::placeholder { color: rgb(255 243 220 / .5); }
   #loot span { display: none; }
   #loot small { font-size: 12px; }
   #clock { width: 32vw; }
-  #goal { width: 62vw; font-size: 14px; }
+  #goal { width: 40vw; font-size: 13px; }
   .howto { padding: 18px 14px 14px; }
   #maps { grid-template-columns: repeat(6, 1fr); }
   #maps button { grid-column: span 2; }

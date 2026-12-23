@@ -10,14 +10,17 @@ const steal = Object.keys(LOOT).filter((k) => k !== 'cake');
 const nearest = (list, p) => list.reduce((b, i) => (!b || dist(p, i) < dist(p, b) ? i : b), null);
 const round1 = (n) => Math.round(n * 10) / 10;
 
+/** Loot spots that are not next door to a rat hole, or a quick rat would score at once. */
+const fair = (game) => game.map.loot.filter((s) => game.map.homes.every((h) => dist(s, h) > 7));
+
 /** Things for `count` spots; the first one always needs a friend when there are friends. */
 function mixed(game, count) {
-  const kinds = shuffle(steal), heavy = kinds.find((k) => LOOT[k].need > 1), spots = shuffle(game.map.loot);
+  const kinds = shuffle(steal), heavy = kinds.find((k) => LOOT[k].need > 1), spots = shuffle(fair(game));
   return shuffle([heavy, ...kinds.filter((k) => k !== heavy).slice(0, count - 1)]).map((kind, i) => game.makeItem(kind, spots[i]));
 }
 /** A loot spot far from everybody, so that new things have to be looked for. */
 function farSpot(game, rats, gap = 6) {
-  const free = game.map.loot.filter((s) => !game.items.some((i) => i.state !== 'home' && dist(i, s) < 1.5));
+  const free = fair(game).filter((s) => !game.items.some((i) => i.state !== 'home' && dist(i, s) < 1.5));
   return pick(free.filter((s) => rats.every((r) => dist(r, s) > gap)).concat(free.length ? [] : game.map.loot)) ?? pick(free);
 }
 /** What a helpful bot rat should fetch, and to which hole. */
