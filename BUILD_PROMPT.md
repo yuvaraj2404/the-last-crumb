@@ -17,12 +17,13 @@ Rats win when the cake reaches a rat hole. There are two, in opposite corners, s
 With nobody left to help, one or two rats wriggle out by themselves after 6 seconds: one rat has three lives, two share four. Three or more lose as soon as all are caged.
 
 ## Places
-All five have two rat holes at opposite ends, three pairs of tunnels, and loot spots a checker proves reachable (`test/maps.test.js`).
+All six have two rat holes at opposite ends, three pairs of tunnels, and loot spots a checker proves reachable (`test/maps.test.js`).
 1. **Grand Marigold Hotel:** chandeliers, velvet, dinner tables.
 2. **Castle Crumbleton:** torches, stone, banquet tables, a crypt.
 3. **The Winter Garden:** an iron glasshouse by moonlight, blossom trees, a lily pond.
 4. **The Old Cheese Works:** copper vats, cheese racks, boilers.
 5. **Smugglers' Wharf:** a hidden ship, a tavern, a fish market.
+6. **Harvest Moon Market:** out of doors, with a stone wall, locked gates and a row of houses all the way round. No inner walls: hedges, stalls and hay are the cover.
 
 ## Games
 Every game works in every place. Sunrise means Gus wins, except in Hide and Squeak.
@@ -50,7 +51,7 @@ Only for show (each screen): apples, goblets, bottles and croissants that get kn
 | Use power-up | F or right click | power button |
 
 ## Architecture
-- `shared/config.js`: tuning. `shared/maps.js`: the five places. `shared/collide.js`: `arena(id)`, a map with its 2D collision. Used by server and client.
+- `shared/config.js`: tuning. `shared/maps.js`: the six places. `shared/collide.js`: `arena(id)`, a map with its 2D collision. Used by server and client.
 - `src/modes.js`: one small object per game with only the rules that differ. `src/ratbot.js`: a rat that plays by itself.
 - `src/game.js`: the rules, a pure class with no network or timers, so tests can run whole rounds.
 - `src/bots.js`: ordinary rats and bot Gus.

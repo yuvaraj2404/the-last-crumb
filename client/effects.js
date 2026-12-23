@@ -110,6 +110,7 @@ export function createEffects(scene, phone) {
   // ---------- blossom that keeps falling around the camera ----------
   const FALL = phone ? 26 : 70, petals = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.075, 0.05), new THREE.MeshStandardMaterial({ color: 0xffb9c8, roughness: 0.7, side: THREE.DoubleSide }), FALL);
   const leaf = new THREE.Object3D(), seeds = Array.from({ length: FALL }, () => [Math.random() * 9, Math.random() * 5, Math.random() * 9, Math.random() * 6]);
+  const blossom = new THREE.Color(0xffb9c8), autumn = new THREE.Color(0xc8641c);
   petals.frustumCulled = petals.visible = false;
   scene.add(petals);
   const wrap = (v, n) => ((v % n) + n) % n;
@@ -119,6 +120,7 @@ export function createEffects(scene, phone) {
       const px = eye.x - 4.5 + wrap(x + t * 0.12 + Math.sin(t * 0.7 + s) * 0.3 - eye.x + 4.5, 9), pz = eye.z - 4.5 + wrap(z + Math.cos(t * 0.5 + s * 2) * 0.3 - eye.z + 4.5, 9);
       leaf.position.set(px, wrap(y - t * (0.22 + s * 0.02), 5), pz);
       leaf.rotation.set(t * 1.1 + s, t * 0.8 + s * 3, Math.sin(t + s));
+      leaf.scale.setScalar(Math.min(1, Math.max(0, leaf.position.distanceTo(eye) - 0.5))); // never right in front of your eyes
       leaf.updateMatrix();
       petals.setMatrixAt(i, leaf.matrix);
     });
@@ -129,11 +131,13 @@ export function createEffects(scene, phone) {
     setMap(map) {
       shafts.geometry.dispose();
       shafts.geometry = beamsOf(map);
+      shafts.visible = map.windows.length > 0; // drawing an empty mesh makes some graphics cards give up
       steam = map.steam ?? [];
       const embers = map.air === 'embers';
       uniforms.uTint.value.setRGB(...(embers ? [3.2, 1.1, 0.3] : map.air === 'petals' ? [0.6, 0.75, 1] : [1, 0.8, 0.52]));
       uniforms.uRise.value = embers ? 0.16 : -0.012;
-      petals.visible = map.air === 'petals';
+      petals.visible = map.air === 'petals' || map.air === 'leaves';
+      petals.material.color.copy(map.air === 'leaves' ? autumn : blossom);
       mist.forEach((s, i) => {
         const at = map.mist?.[i];
         s.visible = !!at;

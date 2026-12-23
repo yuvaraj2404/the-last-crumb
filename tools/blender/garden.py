@@ -184,18 +184,6 @@ def furnish(p):
     elif k == 'coffeecart': place('CoffeeCart_01', x + 0.05, z, -90, 1.12, 0, 14000)
 
 
-def lantern_string(a, b, y, sag, n, watts):
-    """Little warm lamps on a wire."""
-    pts = [(a[0] + (b[0] - a[0]) * t, y - sag * 4 * t * (1 - t), a[1] + (b[1] - a[1]) * t) for t in [i / 16 for i in range(17)]]
-    trim.tube('iron', pts, 0.012, 4)
-    for i in range(n):
-        t = (i + 0.5) / n
-        x, yy, z = a[0] + (b[0] - a[0]) * t, y - sag * 4 * t * (1 - t), a[1] + (b[1] - a[1]) * t
-        trim.lathe('brass', x, yy - 0.12, z, [(0.02, 0.12), (0.035, 0.08), (0.001, 0.04)], 8)
-        glow.ball('flame', x, yy - 0.12, z, 0.055, 10, 1.25)
-    for t in (0.25, 0.75): lamp(a[0] + (b[0] - a[0]) * t, y - sag * 0.8 - 0.25, a[1] + (b[1] - a[1]) * t, watts, (1, 0.62, 0.3), 0.3)
-
-
 def dress():
     holes()
     for x, z, s, wt in ((1, -3.2, 1.9, 900), (-14.5, -8, 1.5, 800), (15.5, -6, 1.5, 620), (-14.5, 6, 1.5, 820), (1, 9.6, 1.5, 620), (15.5, 7.4, 1.5, 620)): pendant('lantern_chandelier_01', x, z, 0, s * 1.15, 3500, wt, (1, 0.72, 0.42), 0.25)

@@ -24,11 +24,17 @@ const PLACES = {
     day: { sky: ['#3c6c90', '#8fa4b0', '#ecb088', '#ffdca8'], hills: [['#7c8c98', 7, 0.6, 'hill'], ['#2c3a44', 25, 1, 'masts']], lights: null },
     stars: 1300, moon: [0.42, 26], clouds: 30,
   },
+  market: { // the moon stands where tools/blender/market.py lets it shine from
+    night: { sky: ['#040816', '#0b1938', '#243a66', '#54527a'], hills: [['#1a2444', 13, 0.8, 'hill'], ['#0b1020', 10, 1, 'leafy']], lights: [['#ffb35a', '#ffd9a0'], 26, 1, 8] },
+    day: { sky: ['#4f7cb8', '#a9a7c0', '#f0a878', '#ffd79c'], hills: [['#94889e', 13, 0.8, 'hill'], ['#5a4038', 10, 1, 'leafy']], lights: null },
+    stars: 2600, moon: [0.419, 36.8, 2.1, '#ffe2b0'], clouds: 24,
+  },
 };
 
-function paint(place, part, night) {
+function paint(place, part, night, fine) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), half = H / 2, up = (deg) => half - (deg / 90) * half;
-  [c.width, c.height] = [W, H];
+  [c.width, c.height] = [W * fine, H * fine];
+  g.scale(fine, fine);
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const sky = g.createLinearGradient(0, 0, 0, half);
@@ -51,11 +57,17 @@ function paint(place, part, night) {
     g.fillRect(x - r, y - r, 2 * r, 2 * r);
   };
   if (night && place.moon) {
-    const x = place.moon[0] * W, y = up(place.moon[1]);
+    const [at, high, size = 1, color = '#f4f1e4'] = place.moon, x = at * W, y = up(high);
+    // The picture is stretched sideways the higher it hangs
+    g.save();
+    g.translate(x, 0);
+    g.scale(1 / Math.cos((high * Math.PI) / 180), 1);
+    g.translate(-x, 0);
     glow(x, y, 260, [[0, 'rgba(190,214,255,.55)'], [0.12, 'rgba(160,190,245,.3)'], [0.4, 'rgba(120,150,215,.1)'], [1, 'rgba(100,130,200,0)']]);
-    glow(x, y, 21, [[0, '#ffffff'], [0.86, '#f4f1e4'], [1, 'rgba(240,238,225,0)']]);
+    glow(x, y, 21 * size, [[0, '#ffffff'], [0.86, color], [1, color + '00']]);
     g.fillStyle = 'rgba(170,172,176,.5)';
-    for (const [dx, dy, r] of [[-5, -3, 4.5], [4, 4, 3.6], [2, -8, 2.6], [-8, 6, 2.4]]) g.beginPath(), g.arc(x + dx, y + dy, r, 0, 7), g.fill();
+    for (const [dx, dy, r] of [[-5, -3, 4.5], [4, 4, 3.6], [2, -8, 2.6], [-8, 6, 2.4]]) g.beginPath(), g.arc(x + dx * size, y + dy * size, r * size, 0, 7), g.fill();
+    g.restore();
   }
   if (!night) glow(0.5 * W, up(3), 620, [[0, 'rgba(255,244,214,1)'], [0.06, 'rgba(255,232,180,.9)'], [0.3, 'rgba(255,190,120,.4)'], [1, 'rgba(255,170,110,0)']]);
   // Long soft clouds. Gradients instead of a blur filter, which iPhones do not have.
@@ -78,7 +90,6 @@ function paint(place, part, night) {
   part.hills.forEach(([color, high, rough, kind], layer) => {
     const ridge = (x) => { let h = 0; for (let k = 1; k < 7; k++) h += Math.sin((x / W) * 6.28318 * k * (kind === 'hill' ? 2 : 1) + layer * 9 + k * k) / k; return 0.62 + h * 0.17 * rough; };
     g.fillStyle = color;
-    g.filter = `blur(${kind === 'hill' ? 1.5 : 0.7}px)`;
     if (kind === 'town') {
       for (let x = 0, i = 0; x < W; i++) {
         const w = 24 + rnd() * 74, h = up(high * (0.35 + rnd() * 0.65));
@@ -110,7 +121,6 @@ function paint(place, part, night) {
         g.fill();
       }
     }
-    g.filter = 'none';
     // Haze at the foot of every layer
     const haze = g.createLinearGradient(0, up(high), 0, half);
     haze.addColorStop(0, 'rgba(0,0,0,0)');
@@ -130,23 +140,24 @@ function paint(place, part, night) {
   return t;
 }
 
-/** The glass: looks out at the dome in the direction of the eye, a little dirty, mirroring faintly at a slant. */
-export function skyWindow(id) {
+/** The glass: looks out at the dome in the direction of the eye, a little dirty, mirroring faintly at a slant.
+ *  open = no glass, just sky. fine = 2 paints it twice as sharp, for when it fills the screen. */
+export function skyWindow(id, open, fine) {
   const place = PLACES[id];
   if (!place) return null;
   const m = new THREE.ShaderMaterial({
-    uniforms: { uNight: { value: paint(place, place.night, true) }, uDay: { value: paint(place, place.day, false) }, uLate: { value: 0 } },
+    uniforms: { uNight: { value: paint(place, place.night, true, fine) }, uDay: { value: paint(place, place.day, false, fine) }, uLate: { value: 0 }, uLit: { value: 1 } },
     vertexShader: 'varying vec3 vAt; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform sampler2D uNight, uDay; uniform float uLate; varying vec3 vAt;
+    fragmentShader: `uniform sampler2D uNight, uDay; uniform float uLate, uLit; varying vec3 vAt;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
         vec3 d = normalize(vAt - cameraPosition);
         // No mipmap seam where the dome closes behind you
         vec2 uv = vec2(atan(d.x, d.z) / 6.2831853 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.1415927 + 0.5);
         vec3 c = mix(textureLod(uNight, uv, 0.0).rgb, textureLod(uDay, uv, 0.0).rgb * 1.5, uLate);
-        vec2 g = (abs(d.x) > abs(d.z) ? vAt.zy : vAt.xy) * 1.7;
+        ${open ? 'gl_FragColor = vec4(c * uLit, 1.0);' : `vec2 g = (abs(d.x) > abs(d.z) ? vAt.zy : vAt.xy) * 1.7;
         float dirt = mix(hash(floor(g)), hash(floor(g) + 1.0), 0.5) * 0.06;
-        gl_FragColor = vec4(c * (0.94 - dirt) + vec3(0.012, 0.015, 0.02) * (1.0 - uLate), 1.0);
+        gl_FragColor = vec4(c * (0.94 - dirt) + vec3(0.012, 0.015, 0.02) * (1.0 - uLate), 1.0);`}
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

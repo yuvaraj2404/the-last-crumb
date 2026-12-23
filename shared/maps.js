@@ -1,9 +1,10 @@
-// The five places to rob. Units are metres; x grows east, z grows south.
+// The places to rob. Units are metres; x grows east, z grows south.
 // walls: axis 'x' = wall at constant x running along z, axis 'z' = the reverse; doors are the centres of the gaps.
 // props: r = round, w/d = box. low = rats can run underneath, only Gus and tall loot are blocked. sight = hides rats from Gus.
 // homes: two rat holes at opposite ends, so Gus cannot win by standing in front of one.
 // lamps: where each room's main light hangs, its colour and strength (moving things are lit by these, the rest is baked in Blender).
 // haze = colour and thickness of the air; air = what floats in it; mist = [x, z, size] of low fog; steam = [x, y, z] where it rises.
+// outdoor = no roof and no inner walls: the rooms are only parts of one yard, and the bounds are the wall around it.
 // After changing walls, props or windows run `npm run assets -- <map>`.
 export const DOOR_W = 2.6;
 export const WALL_T = 0.4;
@@ -280,5 +281,65 @@ export const MAPS = {
     windows: [[-16.6, -14, 0], [-11.6, -14, 0], [-6.6, -14, 0], [7, -14, 0], [17.8, -14, 0], [-20, -2.4, 90], [20, 0.6, -90], [-17, 14, 180], [-4, 14, 180], [5, 14, 180], [20, 6.4, -90]],
     polished: ['wetplanks', 'dockstone', 'water'],
     debris: [['bottle', -3.6, -11.6], ['apple', -1.4, -1.8], ['apple', -1.1, -1.6], ['bottle', 5.4, -9.8], ['bottle', 5.8, -10], ['goblet', 8.8, -6.6], ['goblet', 10.2, -4.4], ['croissant', 14, -7.6], ['bottle', 14.4, -0.4], ['apple', -0.6, 7], ['apple', -0.9, 7.3], ['apple', 1.8, 9.6], ['croissant', 6.2, 6.4], ['bottle', 12, 9], ['goblet', -11.6, 6], ['bottle', -16, 9.4]],
+  },
+
+  market: {
+    name: 'Harvest Moon Market', hint: 'Out in the open under a big moon, with a wall all the way round', main: 'square', outdoor: true,
+    haze: [0x1c2540, 0.011], air: 'leaves',
+    mist: [[-15.4, 11.4, 7], [-19, 1.6, 6], [19.4, -9.6, 7]],
+    bounds: { x0: -22, x1: 22, z0: -15, z1: 15 }, height: 12, door: 4.1,
+    // No inner walls: these are only parts of one big yard. Hedges, stalls and hay are the cover.
+    rooms: [
+      { id: 'stalls', x0: -22, x1: -8, z0: -15, z1: 0 },
+      { id: 'square', x0: -8, x1: 8, z0: -15, z1: 5 },
+      { id: 'green', x0: 8, x1: 22, z0: -15, z1: 0 },
+      { id: 'patch', x0: -22, x1: -8, z0: 0, z1: 15 },
+      { id: 'music', x0: -8, x1: 8, z0: 5, z1: 15 },
+      { id: 'yard', x0: 8, x1: 22, z0: 0, z1: 15 },
+    ],
+    lamps: { stalls: [-14.6, 4.2, -8.6, 0xffb060, 40], square: [0, 4.6, -3.6, 0xffb868, 56], green: [14.6, 4.2, -7, 0xffc27c, 34], patch: [-14.6, 4, 7, 0xffa650, 32], music: [0, 4.2, 9.6, 0xffbe70, 40], yard: [14.6, 4.2, 6.4, 0xffb060, 38] },
+    walls: [],
+    props: [
+      { kind: 'fountain', x: 0, z: -10, r: 2.2 },
+      { kind: 'stall', x: -6, z: -3.6, w: 2, d: 4, low: true, sight: true },
+      { kind: 'stall', x: 6, z: -3.6, w: 2, d: 4, low: true, sight: true },
+      ...at([-4.6, -7.8], [4.6, -7.8], [-4.4, 1.2], [4.4, 1.2]).map((p) => ({ kind: 'lamppost', ...p, r: 0.25 })),
+      ...at([-6.6, 3.4], [6.6, 3.4]).map((p) => ({ kind: 'planter', ...p, r: 0.7 })),
+      { kind: 'crates', x: -6.6, z: -13.7, w: 2.2, d: 1.6 },
+      { kind: 'barrel', x: 7, z: -14, r: 0.6 },
+      ...at([-12, -11.6], [-18, -11.6], [-12, -6]).map((p) => ({ kind: 'stall', ...p, w: 4, d: 2, low: true, sight: true })),
+      { kind: 'cheesestand', x: -18, z: -6.4, w: 4, d: 1.2, sight: true },
+      { kind: 'hedge', x: -14.4, z: -1, w: 7, d: 1, sight: true },
+      ...at([-9.2, -14.2], [-20.9, -9]).map((p) => ({ kind: 'barrel', ...p, r: 0.6 })),
+      ...at([11.6, -11.4], [18.6, -7.2], [12, -4.2]).map((p) => ({ kind: 'tree', ...p, r: 0.5 })),
+      { kind: 'picnic', x: 16.2, z: -11.4, w: 3.2, d: 2, low: true },
+      { kind: 'statue', x: 15.4, z: -6.6, r: 0.8 },
+      { kind: 'gardenbench', x: 21.3, z: -10.4, w: 0.9, d: 2.8, low: true },
+      { kind: 'hedge', x: 15, z: -1, w: 8, d: 1, sight: true },
+      { kind: 'hay', x: -18.4, z: 4.6, w: 3, d: 1.5, sight: true },
+      { kind: 'hay', x: -11.8, z: 9.4, w: 1.5, d: 3, sight: true },
+      ...at([-15, 6.6], [-11, 4.4], [-18.4, 12.6]).map((p) => ({ kind: 'pumpkins', ...p, r: 0.85 })),
+      { kind: 'wagon', x: -14, z: 13, w: 3.8, d: 1.8, low: true },
+      { kind: 'scarecrow', x: -15.6, z: 9.8, r: 0.35 },
+      { kind: 'tree', x: -20, z: 8.4, r: 0.5 },
+      { kind: 'bandstand', x: 0, z: 10.8, r: 2.4 },
+      ...at([-7, 10.4], [7, 10.4]).map((p) => ({ kind: 'hedge', ...p, w: 1, d: 4.6, sight: true })),
+      ...at([-4, 7.2], [4, 7.2]).map((p) => ({ kind: 'lamppost', ...p, r: 0.25 })),
+      ...at([-5, 14.1], [5, 14.1]).map((p) => ({ kind: 'gardenbench', ...p, w: 2.8, d: 0.9, low: true })),
+      { kind: 'well', x: 13, z: 10.4, r: 1.1, sight: true },
+      { kind: 'casks', x: 13.6, z: 2.2, w: 4, d: 1.5, sight: true },
+      ...at([11, 6], [16.2, 6.4]).map((p) => ({ kind: 'cafetable', ...p, r: 0.9, low: true })),
+      { kind: 'crates', x: 10, z: 13.8, w: 2.4, d: 1.6 },
+      { kind: 'hay', x: 18.6, z: 12.6, w: 3, d: 1.5, sight: true },
+      { kind: 'barrel', x: 21, z: 1.2, r: 0.6 },
+    ],
+    homes: homes([21, 7.4], [-21, -3.4]), cake: { x: 0, z: -4 }, gus: { x: 0, z: 6 },
+    cages: at([-20.4, 13], [19.6, -13.2], [9.6, -8]),
+    tunnels: [pair(-21.4, 6.6, 21.4, -4.4), pair(-3.6, -14.4, 7.8, 14.4), pair(13.6, -14.4, -8.6, 14.4)],
+    loot: at([-3, -1.4], [3, -7], [-3.2, -13], [3.6, 3.6], [-15, -8.8], [-9.4, -9], [-15, -13.4], [-20.2, 1.4], [10, -13.4], [14.6, -9], [19.6, -4], [9.6, -2], [-13, 6.6], [-16.6, 11.6], [-9.4, 12], [3.8, 9.8], [10.4, 9], [16, 13]),
+    spawns: at([20, 9.6], [18.6, 8.2], [17.8, 10.4], [19.4, 4.6], [17.4, 3.8], [16, 9.2], [15.4, 11.6], [20.6, 11]),
+    windows: [],
+    polished: ['wetcobble', 'water'],
+    debris: [['apple', -4.4, -1.2], ['apple', -4.1, -1.5], ['apple', -4.6, -5.8], ['bottle', 4.4, -5.6], ['goblet', 2.4, -12.8], ['croissant', 4.2, -1.4], ['apple', -14.2, -4.4], ['bottle', -9.4, -4.4], ['bottle', -15.4, -11.2], ['croissant', 13.8, -12.8], ['goblet', 18.6, -12], ['apple', -13.4, 8.6], ['apple', -16.6, 5.4], ['goblet', 9.4, 5.2], ['bottle', 14.4, 5.2], ['goblet', 17.6, 5.4], ['bottle', 12, 13.4], ['apple', -2.8, 13.8]],
   },
 };

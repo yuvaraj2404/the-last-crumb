@@ -13,7 +13,7 @@ if [ $# -eq 0 ]; then
   "$BLENDER" -b --python tools/build_items.py
   "$BLENDER" -b --python tools/build_props.py
   node tools/pack-assets.mjs rat gus items props
-  set -- hotel castle garden works wharf
+  set -- hotel castle garden works wharf market
 fi
 for map in "$@"; do
   tools/blender/run.sh "$map"

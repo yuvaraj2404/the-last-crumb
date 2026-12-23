@@ -59,7 +59,7 @@ input::placeholder { color: rgb(255 243 220 / .5); }
 .choice button[aria-checked=true] { background: var(--cream); color: var(--night); border-color: var(--cream); }
 .howto { max-width: 560px; margin: auto 0; padding: 22px 24px 16px; border-radius: 18px; background: rgb(18 22 49 / .82); }
 .howto h3 { font-size: 24px; color: var(--gold); margin-bottom: 10px; }
-#maps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+#maps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 #maps button { padding: 0; overflow: hidden; display: grid; grid-template-rows: auto 1fr; font-size: 13px; line-height: 1.15; background: rgb(18 22 49 / .8); }
 #maps img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--night-2); }
 #maps span { padding: 7px 4px 5px; display: grid; place-items: center; min-height: 40px; }
@@ -217,10 +217,7 @@ input::placeholder { color: rgb(255 243 220 / .5); }
   #clock { width: 32vw; }
   #goal { width: 40vw; font-size: 13px; }
   .howto { padding: 18px 14px 14px; }
-  #maps { grid-template-columns: repeat(6, 1fr); }
-  #maps button { grid-column: span 2; }
-  #maps button:nth-child(n + 4) { grid-column: span 3; }
-  #maps button:nth-child(n + 4) img { aspect-ratio: 2; }
+  #maps { grid-template-columns: repeat(3, 1fr); }
   #card { margin-top: 29vh; }
   .touch #prompt { bottom: calc(var(--safe-b) + 232px); }
   .touch #stamina { bottom: calc(var(--safe-b) + 214px); width: 130px; }

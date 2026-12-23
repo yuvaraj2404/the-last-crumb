@@ -10,8 +10,8 @@ await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 fs.mkdirSync('public/models/phone', { recursive: true });
 // Floors and big wall patterns: rats see these from a few centimetres away.
-const SHARP = /^(parquet|medallion|marble|checker|floortile|planks|ruggreen|rugred|panels|slab|flagstone|rugcastle|banner\w+|encaustic|terrazzo|brickfloor|epoxy|dairytile|steelfloor|wetplanks|dockstone|castlewall)_(Diffuse|nor_gl)/;
-const FINE = /^(parquet|checker|floortile|marble|planks|slab|flagstone|encaustic|terrazzo|brickfloor|epoxy|dairytile|steelfloor|wetplanks|dockstone)_(Diffuse|nor_gl)/; // floors, on computers
+const SHARP = /^(parquet|medallion|marble|checker|floortile|planks|ruggreen|rugred|panels|slab|flagstone|rugcastle|banner\w+|encaustic|terrazzo|brickfloor|epoxy|dairytile|steelfloor|wetplanks|dockstone|wetcobble|litter|castlewall)_(Diffuse|nor_gl)/;
+const FINE = /^(parquet|checker|floortile|marble|planks|slab|flagstone|encaustic|terrazzo|brickfloor|epoxy|dairytile|steelfloor|wetplanks|dockstone|wetcobble)_(Diffuse|nor_gl)/; // floors, on computers
 const MAPS = Object.keys((await import('../shared/maps.js')).MAPS);
 const SIZE = { rat: 1024, gus: 1024, items: 512, props: 256 }; // maps: 512
 for (const f of process.argv.length > 2 ? process.argv.slice(2) : fs.readdirSync('raw/out').filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4))) {

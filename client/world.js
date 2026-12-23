@@ -48,7 +48,7 @@ const visible = ({ rooms, open }) => Object.fromEntries(rooms.map((a) => [a.id, 
 }).map((r) => r.id))]));
 const SHADOW = 0.85; // how firmly moving things sit on the floor
 
-const shared = { uBake: { value: new THREE.Color(1, 1, 1) }, uTorch: { value: 0 }, uGrain: { value: null } };
+const shared = { uBake: { value: new THREE.Color(1, 1, 1) }, uDawn: { value: new THREE.Color(0, 0, 0) }, uTorch: { value: 0 }, uGrain: { value: null } };
 /** Polished floors: what the live mirror sees (view.js fills it in), and how freshly waxed they are. */
 export const shine = { uMirror: { value: null }, uMirrorAt: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 }, uWax: { value: 0 } };
 /** Where each room's reflection picture is taken from. */
@@ -57,12 +57,13 @@ const middle = (r) => new THREE.Vector3((r.x0 + r.x1) / 2 + 0.6, 2.2, (r.z0 + r.
 /** Uses the light stored in the lightmap or vertex colours instead of the live lamps; lamps only add highlights. */
 function bakedLight(m, room, map) {
   const vertex = !m.lightMap, polished = !vertex && map.polished.some((n) => m.name.includes(n));
+  const { x0, x1, z0, z1 } = map.outdoor ? map.bounds : room; // what a reflected ray runs into
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, polished && shine, { uLamp: { value: new THREE.Vector3(...map.lamps[room.id].slice(0, 3)) }, uAt: { value: middle(room) }, uLow: { value: new THREE.Vector3(room.x0, 0, room.z0) }, uHigh: { value: new THREE.Vector3(room.x1, map.height, room.z1) } });
+    Object.assign(s.uniforms, shared, polished && shine, { uLamp: { value: new THREE.Vector3(...map.lamps[room.id].slice(0, 3)) }, uAt: { value: middle(room) }, uLow: { value: new THREE.Vector3(x0, 0, z0) }, uHigh: { value: new THREE.Vector3(x1, map.height, z1) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;\nuniform vec3 uBake, uLamp, uAt, uLow, uHigh;\nuniform float uTorch;\nuniform sampler2D uGrain;' + (polished ? '\nuniform sampler2D uMirror;\nuniform mat4 uMirrorAt;\nuniform float uMirrorOn, uWax;' : ''))
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;\nuniform vec3 uBake, uDawn, uLamp, uAt, uLow, uHigh;\nuniform float uTorch;\nuniform sampler2D uGrain;' + (polished ? '\nuniform sampler2D uMirror;\nuniform mat4 uMirrorAt;\nuniform float uMirrorOn, uWax;' : ''))
       // Fine grain close to the eye, and smudges that break up the shine.
       .replace('#include <map_fragment>', `#include <map_fragment>
         #ifdef USE_MAP
@@ -78,6 +79,7 @@ function bakedLight(m, room, map) {
       .replace('#include <lights_fragment_maps>', `
         vec3 stored = ${vertex ? 'vColor.rgb' : 'texture2D(lightMap, vLightMapUv).rgb'};
         vec3 baked = stored * stored * 6.0 * uBake;
+        baked += uDawn * (0.6 + 0.4 * (vec4(normal, 0.0) * viewMatrix).y); // out of doors the morning sky lights everything from above
         // Let the fine bumps catch the stored light as if it came from the room's main lamp.
         vec3 toLamp = normalize((viewMatrix * vec4(uLamp - vWorld, 0.0)).xyz);
         float relief = (0.45 + 0.55 * max(dot(normal, toLamp), 0.0)) / (0.45 + 0.55 * max(dot(nonPerturbedNormal, toLamp), 0.0));
@@ -116,7 +118,7 @@ export function createWorld(scene, renderer, portraits, map, file) {
   // Air between here and there: far walls lose contrast, which is what makes a room look deep.
   const [hazeColor, thick] = map.haze, haze = new THREE.Color(hazeColor), dawnHaze = new THREE.Color(0xffb98a).multiplyScalar(0.35);
   scene.fog = new THREE.FogExp2(hazeColor, thick);
-  const dome = skyWindow(map.id), windowMat = dome ?? new THREE.MeshBasicMaterial({ map: outside(true) }), dawnMat = new THREE.MeshBasicMaterial({ map: dome ? null : outside(false), transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const dome = skyWindow(map.id, map.outdoor, map.outdoor && !renderer.userData.phone ? 2 : 1), windowMat = dome ?? new THREE.MeshBasicMaterial({ map: outside(true) }), dawnMat = new THREE.MeshBasicMaterial({ map: dome ? null : outside(false), transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const special = {
     window: windowMat,
     flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.6, 0.9), toneMapped: false }),
@@ -125,7 +127,7 @@ export function createWorld(scene, renderer, portraits, map, file) {
     void: new THREE.MeshBasicMaterial({ color: 0x050403 }),
     glass: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.03, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
   };
-  const byRoom = Object.fromEntries(rooms.map((r) => [r.id, []])), made = new Map();
+  const byRoom = Object.fromEntries(rooms.map((r) => [r.id, []])), made = new Map(), glowing = [];
   const hotel = file.scene, extra = [], sorted = [], pictures = [];
   hotel.traverse((o) => {
     if (!o.isMesh) return;
@@ -153,6 +155,7 @@ export function createWorld(scene, renderer, portraits, map, file) {
       for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = renderer.userData.phone ? 4 : 12;
       if (name.includes('jacquard')) m.color.setRGB(0.5, 0.62, 0.62); // calmer red
       if (name.includes('mirror')) Object.assign(m, { roughnessMap: null, metalnessMap: null, roughness: 0.16, metalness: 0.85 }); // clean the old glass
+      if (name === 'lampglow') glowing.push([m, m.emissiveIntensity]);
       made.set(key, bakedLight(m, rooms.find((r) => r.id === (room ?? map.main)), map));
       byRoom[room ?? map.main].push(m);
     }
@@ -161,6 +164,7 @@ export function createWorld(scene, renderer, portraits, map, file) {
   });
   for (const [o, dawn] of extra) o.add(dawn);
   root.add(hotel);
+  if (map.outdoor) root.add(new THREE.Mesh(new THREE.SphereGeometry(38, 48, 24), dome));
 
   // Moving things are lit live: warm lamps, plus reflections of the room they stand in.
   // Always six, so that materials stay ready when the map changes.
@@ -171,7 +175,7 @@ export function createWorld(scene, renderer, portraits, map, file) {
     root.add(l);
     return l;
   });
-  const fill = new THREE.HemisphereLight(0xffd9b0, 0x4a3226, 0.35);
+  const fill = map.outdoor ? new THREE.HemisphereLight(0x9db4e8, 0x4a3226, 0.45) : new THREE.HemisphereLight(0xffd9b0, 0x4a3226, 0.35), soft = fill.intensity;
   // Straight-down light that only moving things block, so they get soft shadows on the baked floor.
   const key = new THREE.DirectionalLight(0xffcf9a, 0.7);
   key.castShadow = true;
@@ -251,13 +255,17 @@ export function createWorld(scene, renderer, portraits, map, file) {
       shared.uBake.value.lerpColors(night, sunrise, late).multiplyScalar(lit * flicker);
       shared.uTorch.value = dark;
       special.flame.color.setRGB(5, 2.6, 0.9).multiplyScalar(0.9 + Math.sin(clock * 13) * 0.07 + Math.sin(clock * 31) * 0.05);
+      if (map.outdoor) special.flame.color.multiplyScalar(lit); // street lights go out, torches and candles do not
+      for (const [m, bright] of glowing) m.emissiveIntensity = bright * lit;
       for (const l of lamps) l.intensity = l.userData.power * lit * flicker;
       dawnMat.opacity = late;
-      if (dome) dome.uniforms.uLate.value = late;
+      if (dome) (dome.uniforms.uLate.value = late), (dome.uniforms.uLit.value = 0.25 + 0.75 * lit);
       special.tube.color.setRGB(2.6, 3, 3.2).multiplyScalar(lit > 0.5 || Math.sin(clock * 47) > 0.92 ? 1 : 0.02); // strip lights die in a blackout, with a flicker
       scene.fog.color.copy(haze).multiplyScalar(0.1 + 0.9 * lit).lerp(dawnHaze, late * 0.5 * lit);
       for (const m of pictures) m.color.setScalar(0.8 * lit);
-      fill.intensity = 0.35 * (1 - dark * 0.85);
+      if (map.outdoor) shared.uDawn.value.setRGB(0.4, 0.29, 0.24).multiplyScalar(late * lit);
+      else shared.uDawn.value.setRGB(0, 0, 0);
+      fill.intensity = (soft + (map.outdoor ? late : 0)) * (1 - dark * 0.85);
       key.intensity = 0.7 * (1 - dark * 0.9);
       floor.material.opacity = SHADOW * (1 - dark * 0.8);
       scene.environmentIntensity = 0.75 * (1 - dark * 0.93);

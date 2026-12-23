@@ -124,8 +124,11 @@ class Shape:
         self.bm.from_mesh(me)
         bpy.data.meshes.remove(me)
 
-    def lathe(self, m, x, y, z, prof, n=32, squash=1.0, ry=0.0, lean=None):
-        """Turned shape from (radius, height) pairs."""
+    def lathe(self, m, x, y, z, prof, n=32, squash=1.0, ry=0.0, lean=None, tile=0):
+        """Turned shape from (radius, height) pairs. tile = metres per repeat, for big things made of stone."""
+        wide = max(r for r, _ in prof) * math.tau / tile if tile else 4
+        far = [0]
+        for (r0, h0), (r1, h1) in zip(prof, prof[1:]): far.append(far[-1] + (math.hypot(r1 - r0, h1 - h0) / tile if tile else 1))
         rings = []
         M = Matrix.Translation(P(x, y, z)) @ (lean or Matrix()) @ Matrix.Rotation(ry, 4, 'Z')
         for r, h in prof:
@@ -135,15 +138,18 @@ class Shape:
                 k = (i + 1) % n
                 f = self.bm.faces.new((rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i]))
                 f.material_index, f.smooth = self.mat(m), True
-                for l, uv in zip(f.loops, ((i / n * 4, j), ((i + 1) / n * 4, j), ((i + 1) / n * 4, j + 1), (i / n * 4, j + 1))):
+                for l, uv in zip(f.loops, ((i / n * wide, far[j]), ((i + 1) / n * wide, far[j]), ((i + 1) / n * wide, far[j + 1]), (i / n * wide, far[j + 1]))):
                     l[self.uv].uv = uv
 
     def ball(self, m, x, y, z, r, n=20, sy=1.0):
         self.lathe(m, x, y, z, [(max(1e-4, math.sin(a) * r), -math.cos(a) * r * sy) for a in [math.pi * i / (n // 2) for i in range(n // 2 + 1)]], n)
 
-    def tube(self, m, pts, r, n=8):
-        """Round bar through a list of game-space points."""
+    def tube(self, m, pts, r, n=8, tile=0):
+        """Round bar through a list of game-space points. tile = metres per repeat, if its material has a picture."""
         pts = [P(*p) for p in pts]
+        far = [0]
+        for p, q in zip(pts, pts[1:]): far.append(far[-1] + (q - p).length)
+        turns = max(1, round(r * math.tau / tile)) if tile else 0
         rings = []
         for i, p in enumerate(pts):
             d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
@@ -158,8 +164,8 @@ class Shape:
                 k = (i + 1) % n
                 f = self.bm.faces.new((rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i])[::flip])
                 f.material_index, f.smooth = self.mat(m), True
-                for l in f.loops:
-                    l[self.uv].uv = (0, 0)
+                for l, (a, b) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))[::flip]):
+                    l[self.uv].uv = (a / n * turns, far[b] / tile) if tile else (0, 0)
 
     def done(self):
         me = bpy.data.meshes.new(self.name)
@@ -175,6 +181,7 @@ class Shape:
 
 DADO, SHELL_GLASS, MOON, SKY = 1.9, False, 38, (0.02, 0.025, 0.04)
 floors = trimwork = windows = dress = lambda: None
+own_shell = None  # a map without rooms builds its own ground and walls
 exec(compile(open(f'{HERE}/{MAP}.py').read(), f'{MAP}.py', 'exec'), globals())
 
 # ---------- floors, walls and ceilings (lightmapped) ----------
@@ -325,6 +332,7 @@ def proto(model, parts=None, tris=None, ground=False):
     if len(keep) > 1: bpy.ops.object.join()
     o = bpy.context.view_layer.objects.active
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if o.data.shape_keys: o.shape_key_clear()  # or it cannot be thinned out
     n = sum(len(p.vertices) - 2 for p in o.data.polygons)
     if tris and n > tris:
         mod = o.modifiers.new('d', 'DECIMATE'); mod.ratio = tris / n
@@ -542,7 +550,7 @@ def branches(m, start, direction, length, r, depth, rnd, tips):
     for i in range(4):
         d = (d + Vector((rnd.gauss(0, 0.16), rnd.gauss(0.05, 0.1), rnd.gauss(0, 0.16)))).normalized()
         pts.append(pts[-1] + d * length / 4)
-    misc.tube(m, [tuple(p) for p in pts], r, 7 if depth > 1 else 5)
+    misc.tube(m, [tuple(p) for p in pts], r, 7 if depth > 1 else 5, 0.9 if m == 'bark' else 0)
     if not depth: return tips.append(pts[-1])
     for i in range(3 if depth > 1 else 2):
         a = i / 3 * math.tau + rnd.random() * 2
@@ -556,10 +564,22 @@ def blossom(x, z, y=0.0, h=1.7, seed=3, petals=150):
     for i, t in enumerate(tips): cards('petal' if i % 3 else 'petalpale', t.x, t.y, t.z, petals, 0.085, (0.62, 0.42, 0.62), seed * 100 + i)
 
 
+def lantern_string(a, b, y, sag, n, watts):
+    """Little warm lamps on a wire."""
+    pts = [(a[0] + (b[0] - a[0]) * t, y - sag * 4 * t * (1 - t), a[1] + (b[1] - a[1]) * t) for t in [i / 16 for i in range(17)]]
+    trim.tube('iron', pts, 0.012, 4)
+    for i in range(n):
+        t = (i + 0.5) / n
+        x, yy, z = a[0] + (b[0] - a[0]) * t, y - sag * 4 * t * (1 - t), a[1] + (b[1] - a[1]) * t
+        trim.lathe('brass', x, yy - 0.12, z, [(0.02, 0.12), (0.035, 0.08), (0.001, 0.04)], 8)
+        glow.ball('flame', x, yy - 0.12, z, 0.055, 10, 1.25)
+    for t in (0.25, 0.75): lamp(a[0] + (b[0] - a[0]) * t, y - sag * 0.8 - 0.25, a[1] + (b[1] - a[1]) * t, watts, (1, 0.62, 0.3), 0.3)
+
+
 # ---------- build ----------
 
 for t in TEX: MAT[t] = material(t, t, double=t in DOUBLE)
-shell()
+(own_shell or shell)()
 floors()
 trimwork()
 windows()

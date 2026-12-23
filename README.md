@@ -2,7 +2,7 @@
 
 # The Last Crumb
 
-A rat heist for 1 to 8 friends, on laptops and phones, in the browser. Five places to rob, five games to play in each. Design: [BUILD_PROMPT.md](BUILD_PROMPT.md).
+A rat heist for 1 to 8 friends, on laptops and phones, in the browser. Six places to rob, five games to play in each. Design: [BUILD_PROMPT.md](BUILD_PROMPT.md).
 
 ## Play
 

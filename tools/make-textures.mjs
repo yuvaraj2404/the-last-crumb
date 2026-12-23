@@ -60,6 +60,28 @@ async function rug(name, ground, border, gold, dark) {
   await jpg(sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">${g}</svg>`)).blur(0.8).composite([{ input: pile, blend: 'multiply' }]), name);
 }
 
+/** Bark: long cracked ridges, made from noise that repeats without seams. */
+async function bark() {
+  let seed = 5;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), high = new Float32Array(S * S), smooth = (t) => t * t * (3 - 2 * t);
+  for (const [nx, ny, w] of [[14, 3, 0.55], [30, 8, 0.27], [70, 40, 0.18]]) {
+    const v = Float32Array.from({ length: nx * ny }, rnd);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const fx = (x / S) * nx + Math.sin((y / S) * 6.2832 * 2) * 0.35 + nx, fy = (y / S) * ny, i = Math.floor(fx), j = Math.floor(fy), a = smooth(fx - i), b = smooth(fy - j);
+      const at = (p, q) => v[(q % ny) * nx + (p % nx)];
+      high[y * S + x] += w * (1 - Math.abs(2 * ((at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b) - 1));
+    }
+  }
+  const out = [0, 1, 2].map(() => Buffer.alloc(S * S * 3)), at = (x, y) => high[((y + S) % S) * S + ((x + S) % S)];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = (y * S + x) * 3, h = Math.max(0, (at(x, y) - 0.35) / 0.65), dx = (at(x - 1, y) - at(x + 1, y)) * 9, dy = (at(x, y + 1) - at(x, y - 1)) * 9, l = Math.hypot(dx, dy, 1);
+    out[0].set([[34, 128], [25, 104], [20, 84]].map(([lo, hi]) => lo + (hi - lo) * h), i);
+    out[1].set([dx, dy, 1].map((n) => 127.5 + (n / l) * 127.5), i);
+    out[2].set([255 * (0.4 + 0.6 * h), 235, 0], i);
+  }
+  await Promise.all(['Diffuse', 'nor_gl', 'arm'].map((k, i) => sharp(out[i], { raw: { width: S, height: S, channels: 3 } }).jpeg({ quality: 93 }).toFile(`raw/tex/bark_${k}.jpg`)));
+}
+
 async function medallion() {
   copy('medallion', 'marble_01');
   const c = 512, ray = (i, n, r0, r1, w, f) => { const a = (i / n) * 6.2832, p = (r, b) => `${c + Math.cos(b) * r},${c + Math.sin(b) * r}`; return `<polygon points="${p(r1, a)} ${p(r0, a + w)} ${p(r0, a - w)}" fill="${f}"/>`; };
@@ -138,6 +160,8 @@ await Promise.all([
   encaustic(), water(), glossy('terrazzo', 'terrazzo_tiles', 1.25, { light: 1.15 }), glossy('brickfloor', 'herringbone_brick', 0.7, { light: 1.35 }), tint('mossbrick', 'mossy_brick', '#ffffff', { grey: 0.15, light: 2.2, lift: 6 }), plain('soil', 'forest_leaves_02'), plain('stucco', 'white_stucco'),
   // works
   glossy('epoxy', 'concrete_floor_worn_001', 0.45, { light: 1.25 }), glossy('dairytile', 'interior_tiles', 0.6, { grey: 0.85, light: 1.12, color: '#e8f1ee' }), glossy('steelfloor', 'metal_plate', 0.75, { grey: 0.6, light: 1.2 }), plain('factorybrick', 'factory_brick'), tint('creambrick', 'painted_brick', '#e9dfc2', { light: 1.35 }), tint('mintbrick', 'painted_brick', '#7fae9b', { light: 1.3 }), plain('concretewall', 'concrete_wall_006'), plain('corrugated', 'corrugated_iron'), plain('bluemetal', 'blue_metal_plate'), plain('rust', 'rusty_metal_02'),
+  // market
+  bark(), glossy('wetcobble', 'cobblestone_floor_08', 0.42, { light: 0.95 }), plain('litter', 'forest_leaves_02'), tint('hay', 'forest_leaves_02', '#e2b04e', { light: 2.3 }), tint('hedgeleaf', 'forest_leaves_02', '#4c6b2a', { light: 1.7 }),
   // wharf
   glossy('wetplanks', 'dark_wooden_planks', 0.45), glossy('dockstone', 'cobblestone_floor_08', 0.45, { light: 0.72 }), plain('plankwall', 'brown_planks_03'), plain('oldplanks', 'old_planks_02'), plain('slats', 'dark_planks'), plain('brownplanks', 'weathered_brown_planks'), tint('tavernwall', 'plaster_stone_wall_01', '#f1dfbd', { light: 1.1 }), plain('rawplank', 'raw_plank_wall'),
 ]);
