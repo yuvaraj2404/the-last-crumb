@@ -25,6 +25,10 @@ These apps do not come from a store and are not signed with a paid certificate, 
 - **Windows:** if SmartScreen appears, choose More info, then Run anyway.
 - **Android:** open the APK and allow your browser to install apps when asked. It needs Chrome.
 
+## Ring Gus
+
+A friend without a computer can play too: by telephone. Gus walks to the phone in the hotel and stops hunting while he talks, so somebody should keep him talking. Try it at `/call` on your own copy. How it works: [docs/CALL.md](docs/CALL.md). Three-minute tour: [docs/JUDGES.md](docs/JUDGES.md).
+
 ## Run it yourself
 
 ```bash
@@ -41,6 +45,7 @@ Open http://localhost:8787. To publish your own copy on Cloudflare, run `npx wra
 | Speeds, timers, bot levels, power-ups, physics | `shared/config.js` |
 | Maps: walls, furniture, loot, lamps, fog | `shared/maps.js`, their looks in `tools/blender/` |
 | Rules | `src/game.js`, the five games in `src/modes.js`, bots in `src/bots.js` and `src/ratbot.js` |
+| The telephone: limits, moods, voices | `shared/call.js`, its rules in `src/call/rules.js`, his lines in `src/call/lines.js` |
 | Online rooms | `src/worker.js` (Cloudflare Worker, one Durable Object per room) |
 | Picture, sound, controls | `client/` |
 | Tests | `npm test`; `node tools/simulate.mjs` plays whole rounds and shows how often the rats win |

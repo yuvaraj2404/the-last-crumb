@@ -68,6 +68,8 @@
 #leaving p { font-size: 20px; margin: 8px 0 12px; }
 #leaving i { display: block; width: min(320px, 60%); height: 10px; margin: auto; border-radius: 9px; background: rgb(18 22 49 / .8); overflow: hidden; }
 #leaving b { display: block; height: 100%; background: var(--red); }
+.callpage #loot, .callpage #toasts { transition: opacity .2s; }
+.callpage.late #loot, .callpage.late #toasts { opacity: 0; }
 #looks { position: fixed; left: var(--safe-l); bottom: var(--safe-b); display: flex; gap: 6px; }
 #looks button { min-height: 44px; padding: 9px 14px 6px; font-size: 15px; }
 #looks button[aria-checked=true] { background: var(--cream); color: var(--night); border-color: var(--cream); }
@@ -93,5 +95,13 @@
   #leaving { top: 9dvh; }
   #leaving p { font-size: 17px; margin: 4px 0 8px; }
   #room { display: none; }
+  /* In a call every line of the conversation counts. */
+  .calling #desk { gap: 8px; padding-top: 10px; }
+  .calling #desk header, .calling #desk footer { display: none; }
+  .calling #mood { grid-template-columns: 1fr 1fr; gap: 4px 14px; }
+  .calling #doing { grid-column: 1 / -1; font-size: 18px; }
+  #keypad { max-height: 158px; overflow-y: auto; }
+  .calling .meter { grid-template-columns: auto 1fr 24px; gap: 7px; font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .meter b { transition: none; } }
+#guidetitle:focus { outline: none; }

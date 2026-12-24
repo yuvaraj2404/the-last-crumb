@@ -262,8 +262,8 @@ export class Gus {
     this.reach(this.arm, this.fore, this.hand, at(0.05), -1);
     this.receiver.visible = this.call > 0.5;
     if (!this.call) return this.reach(this.larm, this.lfore, this.bone('L_Hand'), at(0.72), 1);
-    const head = this.group.worldToLocal(this.bone('Head').getWorldPosition(new THREE.Vector3())), ear = head.clone().add(new THREE.Vector3(0.3, 0.12, 0.14));
-    this.reach(this.larm, this.lfore, this.bone('L_Hand'), at(0.72).lerp(this.group.localToWorld(ear.clone()), this.call), 1);
+    const head = this.group.worldToLocal(this.bone('Head').getWorldPosition(new THREE.Vector3())), ear = head.clone().add(new THREE.Vector3(0.23, 0.06, 0.08)), grip = ear.clone().add(new THREE.Vector3(0.2, -0.3, -0.02)); // the wrist stays below, so that the fingers end at the receiver
+    this.reach(this.larm, this.lfore, this.bone('L_Hand'), at(0.72).lerp(this.group.localToWorld(grip), this.call), 1);
     this.receiver.position.copy(ear);
     this.receiver.rotation.set(-0.35, Math.PI / 2 + Math.PI, 0, 'YXZ');
   }

@@ -78,8 +78,8 @@ export function createWatch({ map, view, audio, hud }) {
     const r = now.rats.find((q) => q.eid === shot.rat);
     if (shot.kind === 'over') {
       // Past the thief to the man with the broom.
-      const a = Math.atan2(r.x - gus.x, r.z - gus.z), back = room(r, a + 0.25, 2.1);
-      return { x: r.x + Math.sin(a + 0.25) * back, y: 0.75, z: r.z + Math.cos(a + 0.25) * back, tx: mix(r.x, gus.x, 0.55), ty: 1.15, tz: mix(r.z, gus.z, 0.55) };
+      const a = Math.atan2(r.x - gus.x, r.z - gus.z), side = room(r, a + 0.6, 2.6) >= room(r, a - 0.6, 2.6) ? 0.6 : -0.6, back = room(r, a + side, 2.6);
+      return { x: r.x + Math.sin(a + side) * back, y: 1.5, z: r.z + Math.cos(a + side) * back, tx: mix(r.x, gus.x, 0.6), ty: 1.45, tz: mix(r.z, gus.z, 0.6) };
     }
     const back = room(r, shot.a, 3);
     if (back < 1) until = 0;
@@ -95,7 +95,7 @@ export function createWatch({ map, view, audio, hud }) {
     const p = map.resolve(cam.x, cam.z, 0.2, false);
     view.camera.position.set(p.x, cam.y, p.z);
     view.camera.lookAt(cam.tx, cam.ty, cam.tz);
-    view.lens(52);
+    view.lens(innerWidth < 760 ? 80 : 52); // a phone shows the hotel through a small window
     audio.listener(cam.tx, cam.tz, Math.atan2(cam.tx - cam.x, cam.tz - cam.z));
   }
 
@@ -139,8 +139,9 @@ export function createWatch({ map, view, audio, hud }) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (t - last) / 1000);
     last = t;
-    if (!view.ready || !snaps.length || !round) return;
-    draw(dt);
+    if (!view.ready) return;
+    if (snaps.length && round) draw(dt);
+    else view.tour(dt), view.world.update(dt, 0.35, 0, map.cake);
     view.render(dt);
   }
   requestAnimationFrame(frame);

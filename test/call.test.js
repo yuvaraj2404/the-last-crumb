@@ -336,7 +336,7 @@ test('a whole call: it rings, he walks there, he believes a lie and goes, he com
     assert(h.run(40, () => h.line.state === 'talk'));
     assert(dist(h.game.gus, PHONES.hotel) < 2.2);
     h.office.call.mind.trust = 90;
-    h.line.calm = 99; // no rats in this test
+    h.line.calm = h.line.blind = 99; // no rats in this test
     h.talk('Help! There is water all over the pantry floor!');
     assert.equal(h.line.state, 'go');
     assert(h.run(30, () => h.line.state === 'look'));
@@ -384,7 +384,7 @@ test('a question he was not heard asking is not held against the caller', async 
   const h = await hotel();
   try {
     h.run(40, () => h.line.state === 'talk');
-    h.line.calm = 99;
+    h.line.calm = h.line.blind = 99;
     h.talk('There is a fire! Hurry!');
     assert.equal(h.office.call.mind.asked, 'place');
     h.say({ type: 'interrupt', utteranceUntilInterrupt: 'Hold', durationUntilInterruptMs: '100' });
@@ -459,13 +459,55 @@ test('a second caller hears that the line is busy; a hotel with a person as Gus 
   }
 });
 
+test('people can join a hotel that runs by itself, and the next night is theirs', async () => {
+  const sent = [], h = await hotel({ send: (id, m) => sent.push([id, m]) });
+  try {
+    h.run(20);
+    h.game.join('p0', 'Pip', 'top');
+    const round = sent.findLast(([, m]) => m.t === 'round')[1];
+    assert.equal(round.role, 'rat');
+    assert(Object.values(round.friends).some((f) => f.name === 'Cousin Nibs'));
+    h.game.end('rats', 'cake');
+    h.game.message('p0', { t: 'opt', mode: 'crown' });
+    h.game.message('p0', { t: 'start' });
+    assert.equal(h.game.mode, 'crown');
+    assert.equal(h.game.bots.size, 0, 'no cousins in an ordinary night');
+    h.run(5);
+  } finally {
+    h.close();
+  }
+});
+
+test('the last player leaves in the middle of a call: he says good night', async () => {
+  const h = await hotel({ before(game) { game.join('p0', 'Pip', 'top'); game.message('p0', { t: 'start' }); } });
+  try {
+    assert(h.run(40, () => h.line.state === 'talk'));
+    h.game.leave('p0');
+    h.run(20, () => !h.office.call);
+    assert.match(h.texts(), /The building has gone quiet/);
+    assert.equal(h.sent.at(-1).type, 'end');
+  } finally {
+    h.close();
+  }
+});
+
+test('nobody can spy for a person who plays Gus', async () => {
+  const seen = [], game = new Game(() => {}), office = new Office({ game, start() {} });
+  for (const id of ['a', 'b', 'c']) game.join(id, id, 'top');
+  game.message('a', { t: 'start' });
+  assert(game.gus.pid);
+  office.watch({ send: (m) => seen.push(JSON.parse(m)), addEventListener() {} });
+  for (let i = 0; i < 20; i++) game.tick(TICK);
+  assert.deepEqual(seen.map((m) => m.t), ['hello']);
+});
+
 /** A language model that answers from a list, in small pieces. */
 const model = (list) => ({ name: 'test', async *stream() { const t = list.shift(); if (t instanceof Error) throw t; for (let i = 0; i < t.length; i += 9) yield t.slice(i, i + 9); } });
 test('the model writes the words, the rules decide; a broken model is replaced by the script', async () => {
   const h = await hotel();
   try {
     h.run(40, () => h.line.state === 'talk');
-    h.line.calm = 99;
+    h.line.calm = h.line.blind = 99;
     h.office.call.brain = model([answer, new Error('down'), '{"claim":"praise","place":null,"who":null,"tone":"friendly"}\nYES: As an AI language model I love that.\nNO: No.', '{"claim":"fire","place":"elsewhere","who":null,"tone":"calm"}\nYES: Coming!\nNO: We have no pool, my friend.']);
     const before = h.sent.length, said = (from) => h.sent.slice(from).filter((m) => m.type === 'text').map((m) => m.token).join('');
     await h.talk('the floor of the pantry is all wet and shiny');

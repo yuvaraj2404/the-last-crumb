@@ -18,7 +18,10 @@ export async function phone(request, env) {
     return env.ROOMS.getByName(code).fetch(request);
   }
 
-  if (what === 'info') return Response.json({ number: env.TWILIO_NUMBER ?? null, browser: canCall(env), keys: /^[A-Z]{4}$/.test(code ?? '') ? digits(code) : null });
+  if (what === 'info') {
+    if (env.TWILIO_NUMBER && /^[A-Z]{4}$/.test(code ?? '')) await desk().list(code); // so that its keys open this room
+    return Response.json({ number: env.TWILIO_NUMBER ?? null, browser: canCall(env), keys: /^[A-Z]{4}$/.test(code ?? '') ? digits(code) : null });
+  }
 
   if (what === 'token' && request.method === 'POST') {
     if (!canCall(env)) return new Response('no telephone', { status: 503 });

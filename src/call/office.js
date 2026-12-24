@@ -7,8 +7,8 @@ import { RULES } from '../modes.js';
 import { dist } from '../bots.js';
 import { LOOT } from '../../shared/config.js';
 
-// A room without players: three cousins with a long list, so that there is time for a conversation. PAUSE = seconds between two nights.
-const COUSINS = 3, THINGS = 7, PAUSE = 9;
+// A room without players: three cousins with a long list, so that there is time for a conversation. PAUSE = seconds between two nights. MOST = people who may look in at once.
+const COUSINS = 3, THINGS = 7, PAUSE = 9, MOST = 20;
 const NAP = 22; // seconds a cousin catches its breath after every haul: Gus has to be kept busy for longer than one joke
 
 /** The heist with cousins in it. It uses the same door as the one-player nights: options.rules. */
@@ -57,7 +57,8 @@ export class Office {
     const { game } = this.room;
     if (game.line) return;
     new Line(game);
-    game.watch = (msg) => this.tell(msg);
+    // A person who plays Gus must not find out here which rats are players.
+    game.watch = (msg) => game.gus?.pid || this.tell(msg);
   }
 
   /** Somebody looks in without playing. */
@@ -66,6 +67,7 @@ export class Office {
     this.watchers.add(ws);
     this.open();
     const { game } = this.room;
+    if (this.watchers.size > MOST) return this.watchers.delete(ws), ws.close(1013, 'full');
     if (game.phase === 'play') {
       const before = this.watchers;
       this.watchers = new Set([ws]);
@@ -86,6 +88,7 @@ export class Office {
     if (game.phase === 'play' || game.players.size) return;
     Object.assign(game.options, { bot: true, mode: 'heist', rules: SHOW });
     game.start();
+    delete game.options.rules; // people who start the next night here get the ordinary games
   }
 
   /** A telephone at the door: from = who rings (only ever used for the hash). Messages are Conversation Relay's. */
@@ -152,8 +155,9 @@ export class Office {
   tick(dt) {
     const { game } = this.room;
     this.call?.tick(dt);
+    if (this.call?.phase === 'live' && game.phase !== 'play') this.call.finish('end.gone'); // the last player left in the middle of it
     if (this.call?.ended) this.call = null;
-    if (game.phase !== 'end' || !this.watchers.size || game.players.size) return void (this.pause = 0);
+    if (game.phase === 'play' || !this.watchers.size || game.players.size) return void (this.pause = 0);
     if ((this.pause += dt) > PAUSE && !this.call) (this.pause = 0), this.open();
   }
 }

@@ -43,6 +43,8 @@ export const BODY = {
   held: 6, // and once somebody has cut in, seconds to finish the sentence
   hunt: 11, // seconds he hunts with the phone in his hand before he asks who is still there
   calm: 9, // seconds between two outbursts
+  blind: 16, // seconds after one sighting before the next
+  nose: 0.75, // how often his feet take him towards the thieves while he talks
 };
 export const SILENCE = [6, 6, 6]; // seconds of nothing before he says something about it; after the last one he hangs up
 export const PACE = 2.7; // words a second, to guess how far he has got

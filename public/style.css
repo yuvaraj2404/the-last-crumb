@@ -230,3 +230,4 @@ input::placeholder { color: rgb(255 243 220 / .5); }
   button, #goal b { transition: none; }
   #loading i { animation-duration: 4s; }
 }
+#caller { min-height: 44px; padding: 6px 0; font-size: 16px; text-align: left; margin-top: -8px; }

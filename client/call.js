@@ -94,7 +94,7 @@ function news(m) {
   } else if (m.k === 'answered') {
     speeds.push(m.ms);
     const sorted = [...speeds].sort((a, b) => a - b), model = m.by === 'script' ? 'from the script' : `from ${m.by}`;
-    $('#speed').textContent = `Answer time: ${m.ms} ms ${model}. Middle of ${speeds.length}: ${sorted[Math.floor((speeds.length - 1) / 2)]} ms.`;
+    $('#speed').textContent = `Answer time ${m.ms} ms, ${model}. Middle of ${speeds.length}: ${sorted[Math.floor((speeds.length - 1) / 2)]} ms.`;
     $('#speed').title = 'Measured on the server, from the moment the words arrive to the first word sent back. Speech recognition and the voice itself come on top.';
   } else if (m.k === 'end') finished(m);
 }
@@ -110,6 +110,7 @@ function finished(m) {
 /** Before a call, or in one. */
 function phase(calling) {
   inCall = calling;
+  document.body.classList.toggle('calling', calling);
   $('#before').hidden = calling;
   $('#during').hidden = $('#mood').hidden = !calling;
   if (calling) $('#result').hidden = true;
@@ -238,6 +239,7 @@ setInterval(() => {
   if (!s) return;
   const spot = s.st === 'spot' && inCall;
   $('#leaving').hidden = !spot;
+  document.body.classList.toggle('late', spot);
   if (spot) (wasSpot = Math.max(wasSpot, s.t)), ($('#leaving b').style.width = `${(s.t / wasSpot) * 100}%`);
   else wasSpot = 0;
   const text = over ? 'The night is over.' : s.st === 'go' ? `He is on his way to the ${s.place}.` : DOES[s.st] ?? '';

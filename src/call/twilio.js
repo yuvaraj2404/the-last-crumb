@@ -51,6 +51,6 @@ export function connect(host, code, lang) {
   const gus = lang === 'in' ? VOICES.desi : VOICES.gus;
   const people = Object.values(VOICES).map((v) => `<Language code="${v.code}" ttsProvider="${TTS}" voice="${v.voice}" transcriptionProvider="${EARS.provider}"/>`).join('');
   const hints = 'Gus, Deborah, Nibs, Pemberton, Marigold, pantry, laundry, ballroom, lobby, kitchen';
-  return xml(`<Connect action="https://${esc(host)}/phone/after"><ConversationRelay url="wss://${esc(host)}/phone/relay/${esc(code)}" language="${gus.code}" ttsLanguage="${gus.code}" transcriptionLanguage="${EARS[lang]}" ttsProvider="${TTS}" voice="${gus.voice}" transcriptionProvider="${EARS.provider}" interruptible="any" interruptSensitivity="high" reportInputDuringAgentSpeech="true" preemptible="true" dtmfDetection="true" hints="${hints}">${people}<Parameter name="lang" value="${lang}"/></ConversationRelay></Connect>`);
+  return xml(`<Connect action="https://${esc(host)}/phone/after"><ConversationRelay url="wss://${esc(host)}/phone/relay/${esc(code)}" language="${gus.code}" transcriptionLanguage="${EARS[lang]}" ttsProvider="${TTS}" voice="${gus.voice}" transcriptionProvider="${EARS.provider}" interruptible="any" interruptSensitivity="high" preemptible="true" dtmfDetection="true" hints="${hints}">${people}<Parameter name="lang" value="${lang}"/></ConversationRelay></Connect>`);
 }
 export const after = () => xml('<Hangup/>');

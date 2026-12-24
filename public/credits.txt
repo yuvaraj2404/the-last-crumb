@@ -2,7 +2,7 @@ The Last Crumb
 
 3D models and materials: Poly Haven (https://polyhaven.com), CC0.
 Fonts: Limelight and Josefin Sans, SIL Open Font License 1.1.
-Built with three.js and cannon-es, both MIT.
+Built with three.js and cannon-es, both MIT. The call button on /call uses the Twilio Voice JavaScript SDK, Apache License 2.0.
 Gus: "Construction_Male_05" and his animations, from the Microsoft Rocketbox Avatar Library
 (https://github.com/microsoft/Microsoft-Rocketbox), under the licence below.
 

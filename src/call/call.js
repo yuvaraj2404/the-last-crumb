@@ -4,7 +4,7 @@ import { LIMITS, MODEL, SILENCE, PACE, VOICES, EARS, BODY, KEYS } from '../../sh
 import { LOOT } from '../../shared/config.js';
 import { read } from './reading.js';
 import { newMind, hear, pull, arrive, spot, silence, drift } from './rules.js';
-import { createScript, claimWords, placeWords, MANAGER, NIBS } from './lines.js';
+import { createScript, about, claimWords, placeWords, MANAGER, NIBS } from './lines.js';
 import { prompt, createReader, slips } from './brain.js';
 import { past } from './book.js';
 
@@ -92,7 +92,7 @@ export class Call {
   }
   play(name) {
     const source = this.sound(name);
-    if (source) this.send({ type: 'play', source, loop: 1, preemptible: true, interruptible: true });
+    if (source) this.send({ type: 'play', source, loop: 1, preemptible: false, interruptible: true }); // the next words wait until it has sounded
     this.show({ k: 'sound', name });
   }
   speaking() {
@@ -164,7 +164,7 @@ export class Call {
     if (this.thinking !== turn || this.phase !== 'live') return;
     this.thinking = 0;
     const d = judge(quick);
-    this.speak(d);
+    this.speak(d, {}, ['question', 'other', 'greeting'].includes(d.line) ? about(text) : null);
     this.answered(began, 'script');
   }
 
@@ -229,15 +229,15 @@ export class Call {
     if (d.lie) this.lies.push(d.lie);
     if (d.act === 'go') this.line.go(d.place);
     if (d.act === 'stay') this.line.talk(), this.stats.rescues++, this.line.game.event('pulled', this.line.game.gus);
-    if (d.act === 'leave' && d.line === 'pull.no' && this.line.state === 'spot') this.line.t = 0.4;
+    if (d.line === 'pull.no') (this.refused = true), this.line.state === 'spot' && (this.line.t = 0.4);
     this.mood();
     return d;
   }
   /** The script's words for a decision. */
-  speak(d, more = {}) {
+  speak(d, more = {}, key = null) {
     if (d.act === 'forget') return this.forget();
     if (d.act === 'bye' || d.act === 'hangup') return this.finish(d.line);
-    const s = this.gus(d.line, { place: d.place ? placeWords(d.place) : placeWords(this.line.here() ?? 'corridor'), was: d.was, claim: claimWords(this.mind.pending), ...more });
+    const s = this.gus(key ?? d.line, { place: d.place ? placeWords(d.place) : placeWords(this.line.here() ?? 'corridor'), was: d.was, claim: claimWords(this.mind.pending), ...more });
     if (d.act === 'ask') this.question = s.entry;
     return s;
   }
@@ -264,7 +264,7 @@ export class Call {
       return void this.speak(d);
     }
     if (what === 'back') return this.mood(), void this.gus(data.caught ? 'hunt.caught' : 'hunt.back');
-    if (what === 'window') return this.show({ k: 'note', text: 'Nobody cut in. He is after the rat, with the telephone in his hand.' }), this.mood();
+    if (what === 'window') return this.show({ k: 'note', text: `${this.refused ? 'That did not hold him.' : 'Nobody cut in.'} He is after the rat, with the telephone in his hand.` }), (this.refused = false), this.mood();
     if (what === 'spot') {
       if (this.now() - this.began < 9000) return; // let people say hello first
       const d = this.act(spot(this.mind));
@@ -369,6 +369,7 @@ export class Call {
   tick(dt) {
     const t = this.now();
     if (this.phase === 'over') return void (t > this.endAt && this.hangUp(this.why));
+    if ((this.age = (this.age ?? 0) + dt) > 60 && this.phase === 'open') return this.finish('end.gone'); // he never got to the telephone
     if (this.phase !== 'live') return;
     this.live += dt;
     if (this.live > LIMITS.seconds) return this.finish('end.time');
@@ -389,10 +390,10 @@ export class Call {
   finish(key) {
     if (this.phase === 'over') return;
     this.stopThinking();
-    const s = this.phase === 'live' ? this.gus(key) : this.other('manager', 'closed', { hold: true });
+    const s = this.phase === 'live' ? this.gus(key, {}, { hold: true }) : this.other('manager', 'closed', { hold: true });
     this.phase = 'over';
     this.why = key;
-    this.endAt = s.until + 300;
+    this.endAt = s.until + (this.kind === 'line' ? 300 : 1800); // on a real line his last words take a little longer than we can know
   }
 
   /** Puts the phone down, on either side. */

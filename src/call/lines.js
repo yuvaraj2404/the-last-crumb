@@ -9,6 +9,18 @@ export const EN = {
   'hello.best': ['{name}! You kept me talking for {n} seconds last time. The rats sent a card.'],
   greeting: ['Good evening. There, that is my small talk finished.', 'Yes, hello. I do not get many hellos. I get "Gus, the drain".', 'Evening. You have a nice manner. The last caller only screamed.'],
   question: ['Good question. In thirty-nine years nobody has asked me that. I wish I had an answer ready.', 'You want the official answer or the one I tell Deborah?', 'I could tell you, but then I would have to sit down, and if I sit down that is the night gone.', 'Who told you to ask me that? Was it the pastry chef? It was the pastry chef.'],
+  'ask.how': ['Tired. Thank you. Nobody asks. The left knee says rain, the rest of me says bed.', 'I am upright. At my age that is a result.'],
+  'ask.who': ['Gus. Caretaker. Thirty-nine years. I have outlived four managers and a fountain.', 'I am the man who knows where the leak is. That is all a person needs to be.'],
+  'ask.where': ['In the {place}. On my feet. Both of them are complaining.', 'The {place}. Why? Is something wrong with the {place}? Tell me now, not when I sit down.'],
+  'ask.time': ['Late. The big clock says one thing, the small clock says another, and my back agrees with neither.'],
+  'ask.cake': ['The wedding cake? Five tiers, sugar roses, and a trolley with one bad wheel. Nobody touches it. I sleep better when I do not say that out loud.', 'Do not talk about the cake on an open line. They listen. Little ears. Very good hearing.'],
+  'ask.job': ['I fix it, I mop it, I chase it out. In that order, unless it runs.', 'The job is ninety parts drains and ten parts rats in hats. I am serious about the hats.'],
+  'ask.hats': ['Yes, hats. Small ones. A chef hat. A cowboy hat. I reported it. They gave me two days off.'],
+  'ask.family': ['There was a Mrs Gus, nearly. She preferred the man from the lifts. He went up in the world. I have Deborah.'],
+  'ask.joke': ['A guest asks me, do you have mice? I say no, madam, the rats would never allow it. ... That is a true story. She left.'],
+  'ask.weather': ['Rain on Thursday. I do not need the wireless, I need only stairs.'],
+  'ask.sleep': ['Sleep? I tried it in the nineties. I kept waking up to check the boiler.'],
+  'ask.food': ['One biscuit at midnight. If Pemberton has left me one. Pemberton has not left me one since spring.'],
   other: ['Go on. I am listening with the good ear.', 'Is that so. And what does that have to do with a caretaker?', 'I wrote that down. I do not have a pen, but I wrote it down.', 'Mm. My late uncle used to say that. He was not well.', 'I see. And you thought: who can help me? The man with the broom.'],
   stay: ['I am still here. Where would I go? I have the shoes for one floor a day.', 'I have not moved. Moving is a whole procedure.'],
   sorry: ['Apology accepted. I shall frame it. It is my first since 2003.', 'Hm. Well. That is decent of you. The knee nods. That may be the weather.'],
@@ -75,7 +87,7 @@ export const EN = {
   'ev.bump': ['What was that? Something hit a wall. The walls here do not start fights.', 'You heard that bang? That was not me. I bang lower.'],
   'ev.squeak': ['That was a squeak. I know squeaks. That was not a hinge.', 'Shh. Squeak. Either a rat, or my left knee has learned to sing.'],
   'ev.slip': ['Whoa! Butter! Who puts BUTTER on a FLOOR! ... I am all right. I am lying down. I am still on the phone.'],
-  'ev.miss': ['Ow! That was the wrong rat! That was a civilian! I am on the floor. Do not laugh. Are you laughing?'],
+  'ev.miss': ['Ow! That was the wrong rat! That was a civilian! I am on the floor. Do not laugh. Are you laughing?', 'That rat had a family! And no hat! I hit the only honest rat in the building!', 'Missed. I hit a rat who only lives here. He looked at me. I will see that look in my sleep.'],
   'ev.free': ['The cage! The cage is open! I locked that cage! I think I locked that cage.', 'They have let him OUT! What is the point of a cage if everybody has manners!'],
   'ev.tray': ['What was THAT? That was a whole tray, in the {place}!'],
   'ev.cake': ['They have unlocked the trolley. The big one. The wedding cake. Oh, if I lose that cake I am back on drains.'],
@@ -101,6 +113,18 @@ export const DESI = {
   'hello.best': ['{name} ji! Pichli baar {n} second baat ki aapne. Chuhe log thank you bol rahe the.'],
   greeting: ['Namaste, namaste. Chai toh pila nahi sakte phone pe, toh kaam ki baat boliye.', 'Haan ji namaste. Badi izzat se baat karte ho. Yahan sab bolte hain "Gus, nali dekho".'],
   question: ['Accha sawaal hai. Unchaalis saal mein kisi ne nahi poocha. Jawaab bhi nahi hai mere paas.', 'Yeh sawaal rasoi waale ne sikhaya na? Mujhe pata hai, rasoi waala hi hai.'],
+  'ask.how': ['Thaka hua hoon ji. Poocha aapne, yahi bahut hai. Baayan ghutna bolta hai baarish hogi.'],
+  'ask.who': ['Gus. Caretaker. Unchaalis saal se. Chaar manager aur ek fountain dekh chuka hoon.'],
+  'ask.where': ['{place} mein hoon, ji. Kyun, {place} mein kuch hua kya? Abhi bata do, baithne se pehle.'],
+  'ask.time': ['Bahut raat ho gayi hai. Badi ghadi kuch bolti hai, chhoti kuch aur, meri kamar kuch aur.'],
+  'ask.cake': ['Cake? Paanch manzil ka hai, cheeni ke gulaab ke saath. Phone pe mat bolo ji, chhote chhote kaan sunte hain.'],
+  'ask.job': ['Theek karta hoon, pocha lagata hoon, bhagata hoon. Isi order mein, agar cheez bhaage nahi toh.'],
+  'ask.hats': ['Haan ji, topi. Chhoti chhoti. Report bhi likhi. Mujhe do din ki chhutti de di.'],
+  'ask.family': ['Shaadi hote hote reh gayi. Lift waale ke saath chali gayi. Woh upar chala gaya life mein. Mere paas Deborah hai.'],
+  'ask.joke': ['Madam ne poocha, "yahan choohe hain?" Maine kaha, "nahi ji, bade waale allow nahi karte." Woh chali gayin.'],
+  'ask.weather': ['Guruwaar ko baarish hai. Radio nahi chahiye, seedhi kaafi hai.'],
+  'ask.sleep': ['Neend? Nabbe ke dashak mein try ki thi. Boiler dekhne uth jaata tha.'],
+  'ask.food': ['Aadhi raat ko ek biscuit. Agar Pemberton chhod de toh. Chhodta nahi hai.'],
   other: ['Haan haan, sun raha hoon, acche waale kaan se.', 'Accha ji. Aur isme caretaker kya kare?', 'Theek hai, likh liya. Pen nahi hai, par likh liya.'],
   stay: ['Yahin hoon bhai. In ghutno ke saath kahan jaunga?'],
   sorry: ['Koi baat nahi. Maafi frame karwa ke rakhunga. 2003 ke baad pehli hai.'],
@@ -167,7 +191,7 @@ export const DESI = {
   'ev.bump': ['Yeh kya tha? Deewar se kuch takraya. Hamari deewar jhagda nahi karti.'],
   'ev.squeak': ['Shh. Squeak. Ya chuha hai, ya mera ghutna gaana seekh gaya.'],
   'ev.slip': ['Arre arre arre! MAKHAN! Farsh pe makhan kaun lagata hai! ... Theek hoon. Leta hua hoon. Phone pe hoon.'],
-  'ev.miss': ['Arre! Galat chuha maar diya! Woh toh shareef tha! Main farsh pe hoon. Hasna mat.'],
+  'ev.miss': ['Arre! Galat chuha maar diya! Woh toh shareef tha! Main farsh pe hoon. Hasna mat.', 'Galat chuha! Bina topi waala! Poore hotel ka ek hi shareef chuha tha, usi ko laga!'],
   'ev.free': ['Pinjra khul gaya! Maine taala lagaya tha! Shayad lagaya tha.'],
   'ev.tray': ['Yeh KYA gira? {place} mein poori tray gir gayi!'],
   'ev.cake': ['Shaadi waala cake le ja rahe hain! Woh gaya toh meri naukri gayi!'],
@@ -207,6 +231,18 @@ export const NIBS = {
   en: { base: 'Psst. Cousin Nibs, inside the wall.', cage: '{n} of us in the cage.', carry: 'We are pulling the {loot} right now. Do not let him look.', left: '{n} things to go, then the cake.', cake: 'It is the cake now. The CAKE. Keep him busy.', gus: 'He is in the {place}.', tip: ['Ask about his knees.', 'Ask him about 1987. Trust me.', 'Say something is wrong, and say in which room.', 'If he says he is going, cut in. Fast.', 'Say something nice about the broom.'], none: 'All quiet. Too quiet. Tell him a story.' },
   in: { base: 'Psst. Cousin Nibs, deewar ke andar se.', cage: 'Hamare {n} log pinjre mein hain.', carry: 'Abhi {loot} kheench rahe hain. Usko dekhne mat dena.', left: '{n} cheezein baaki, phir cake.', cake: 'Ab cake ki baari hai. CAKE! Usko busy rakho.', gus: 'Woh {place} mein hai.', tip: ['Ghutno ke baare mein poocho.', '1987 poocho. Bharosa rakho.', 'Bolo ki kuch gadbad hai, aur kamra bhi batao.', 'Jab bole "ja raha hoon", turant toko!'], none: 'Sab shaant hai. Koi kahani sunao usko.' },
 };
+
+// What a question is about, for the script. The language model does not need this.
+const ABOUT = [
+  ['hats', /\b(hats?|topi)\b/], ['cake', /\b(cake|wedding|bride|shaadi)\b/], ['joke', /\b(joke|funny|laugh|chutkula|mazaak)\b/], ['family', /\b(wife|married|family|children|kids|love|girlfriend|biwi|shaadi shuda|bachche)\b/],
+  ['weather', /\b(weather|rain|cold|mausam|baarish)\b/], ['sleep', /\b(sleep|asleep|tired|bed|neend|so rahe)\b/], ['food', /\b(eat|food|hungry|dinner|biscuits?|tea|coffee|chai|khana|khaya)\b/], ['time', /\b(what time|late|clock|kitne baje|time kya)\b/],
+  ['where', /\b(where are you|which room|where is|kahan ho|kahan hain|kidhar)\b/], ['job', /\b(your job|work|do you do|caretaker|kaam)\b/], ['how', /\b(how are you|how is it going|how s it going|how was your|kaise ho|kaise hain|kya haal)\b/], ['who', /\b(who are you|who is this|your name|who am i speaking|about yourself|kaun ho|kaun hain|naam kya)\b/],
+];
+export function about(text) {
+  const t = String(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ');
+  const hit = ABOUT.find(([, words]) => words.test(t));
+  return hit ? `ask.${hit[0]}` : null;
+}
 
 const CLAIM_WORDS = { fire: 'A fire', flood: 'A flood', rats: 'Rats', noise: 'A noise', guest: 'A guest in trouble', delivery: 'A delivery', broken: 'Something broken', boss: 'The boss' };
 export const claimWords = (claim) => CLAIM_WORDS[claim] ?? 'Something';

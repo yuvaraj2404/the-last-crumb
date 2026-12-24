@@ -8,7 +8,7 @@ const toward = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 /** Attaches itself to a game as game.line. on(what, data) tells the call: ring, answer, arrive, spot, window, back, noise, over. */
 export class Line {
   constructor(game, on = () => {}) {
-    Object.assign(this, { game, on, state: 'idle', goal: null, place: null, t: 0, next: null, think: 0, calm: 0, seen: new Set(), text: '', kept: 0 });
+    Object.assign(this, { game, on, state: 'idle', goal: null, place: null, t: 0, next: null, think: 0, calm: 0, blind: 0, seen: new Set(), text: '', kept: 0 });
     game.line = this;
   }
   get stand() {
@@ -75,6 +75,7 @@ export class Line {
     if (!this.busy) return false;
     const g = this.game.gus;
     this.calm -= dt;
+    this.blind -= dt;
     if (this.state !== 'hunt') Object.assign(g, { target: null, memory: 0 }), this.kept += dt;
     if (this.state === 'ring') {
       if ((this.t -= dt) <= 0) (this.t = 3), this.game.event('ring', this.stand);
@@ -114,9 +115,10 @@ export class Line {
 
   /** Loot with legs, near enough to see. Each rat and thing catches his eye once in a while, not every tick. */
   watch() {
-    if (this.calm > 0) return;
+    if (this.blind > 0) return;
     const p = this.thieves(BODY.sight).find((r) => r.flags & F.CARRY && Math.abs(angleDiff(toward(this.game.gus, r), this.game.gus.yaw)) < 1.5);
     if (!p) return;
+    this.blind = BODY.blind;
     this.calm = BODY.calm;
     this.thief = p;
     this.on('spot', { loot: LOOT[p.carry.kind].name });
@@ -127,7 +129,9 @@ export class Line {
     const { map, gus } = this.game;
     if ((this.rest -= dt) > 0) return void (gus.yaw += Math.sin(this.game.time * 0.8) * dt * 0.6);
     if (!this.goal) {
-      const near = map.loot.filter((s) => dist(s, gus) > 2 && dist(s, gus) < 12);
+      const near = map.loot.filter((s) => dist(s, gus) > 2 && dist(s, gus) < 12), busy = this.game.rats().find((p) => p.state === 'free' && p.carry);
+      // He does not know why, but his feet do.
+      if (busy && this.blind <= 0 && Math.random() < BODY.nose) near.sort((a, b) => dist(a, busy) - dist(b, busy)).splice(1);
       this.goal = near.length ? map.resolve(...Object.values(pick(near)), GUS.r, true) : this.spot;
     }
     if (this.walk(dt, BODY.stroll)) Object.assign(this, { goal: null, rest: rand(2, 5) });

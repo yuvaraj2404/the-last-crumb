@@ -137,6 +137,16 @@ $('#invite').onclick = async () => {
   }
   setTimeout(() => ($('#invite').textContent = 'Copy invite link'), 6000);
 };
+// Somebody who cannot play can still help: this page lets them ring Gus in this very room.
+$('#caller').onclick = async () => {
+  const url = `${location.origin}/call#${code}`, info = await fetch(`/phone/info/${code}`).then((r) => r.json()).catch(() => ({}));
+  try {
+    await navigator.clipboard.writeText(url);
+    $('#caller').textContent = info.number ? `They ring ${info.number} and press ${[...info.keys].join(' ')}. Link copied too` : 'Link ready to paste. They can ring while you play';
+  } catch {
+    $('#caller').textContent = info.number ? `They ring ${info.number} and press ${[...info.keys].join(' ')}` : url;
+  }
+};
 for (const b of document.querySelectorAll('[data-bot]')) b.onclick = () => net.send({ t: 'opt', bot: b.dataset.bot === 'true' });
 for (const b of document.querySelectorAll('[data-level]')) b.onclick = () => net.send({ t: 'opt', level: b.dataset.level });
 for (const id in MAPS) {
