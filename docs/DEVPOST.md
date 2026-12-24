@@ -1,6 +1,6 @@
 # Text for the entry
 
-Draft. Lines marked **[after the first real call]** may only stay once that has happened.
+Draft. Lines marked **[after the first real call]** or **[after the first run with the model]** may only stay once that has happened. So far the Twilio side has only talked to a local stand-in, and the model's side has only been given made-up answers.
 
 **Name:** Keep Him Talking
 **One line:** Ring the hotel, lie to the caretaker, and your friends steal the wedding cake behind his back. A phone call that changes a live 3D game.
@@ -20,11 +20,11 @@ It also opens a door. A friend without a computer, or one who cannot play a 3D g
 
 ## How it works
 
-- **Twilio Conversation Relay** connects the phone to a Cloudflare Worker. A Durable Object holds the game room, the 3D game's rules and the call together, so there is no second server to wait for.
-- **Code decides, the model speaks.** The language model returns a small reading of what you said (claim, place, name, tone) and two lines: one if he believes you, one if he does not. A plain rules module adds up why he should believe you, and picks. You can open every sum on the page.
+- **[after the first real call]** **Twilio Conversation Relay** connects the phone to a Cloudflare Worker. A Durable Object holds the game room, the 3D game's rules and the call together, so there is no second server to wait for.
+- **[after the first run with the model]** **Code decides, the model speaks.** The language model returns a small reading of what you said (claim, place, name, tone) and two lines: one if he believes you, one if he does not. A plain rules module adds up why he should believe you, and picks. You can open every sum on the page.
 - **Being cut off matters.** With `utteranceUntilInterrupt` Gus only remembers the words you let him say. A question you never heard is not held against you. The game interrupts him as well: a crash, a squeak, a cake on the floor.
 - **He remembers.** Your name, your last lies, your best time, and where he stopped the story of the cheese incident of 1987, which he tells in eight parts, one each time somebody asks. The caller is stored as a keyed hash, never as a number. "Forget me" works by voice and by key.
-- **Several voices on one line.** The night manager covers the walk to the telephone. Cousin Nibs whispers from inside the wall.
+- **[after the first real call]** **Several voices on one line.** The night manager covers the walk to the telephone. Cousin Nibs whispers from inside the wall.
 - **English and Hinglish**, with jokes written for each.
 - **If the model fails, the show goes on.** Gus has a script of his own, and the page says which one spoke.
 
@@ -34,7 +34,7 @@ The game existed before the hackathon: the hotel, the rats, the rules, and a bot
 
 ## What was hard
 
-- **Speech and decision must fit.** If a model writes "I am coming!" and the rules say no, the character breaks. Asking for both lines and choosing in the middle of the stream solved it in one round trip.
+- **[after the first run with the model]** **Speech and decision must fit.** If a model writes "I am coming!" and the rules say no, the character breaks. Asking for both lines and choosing in the middle of the stream solved it in one round trip.
 - **A second line that cuts off the first.** The game shouts into the conversation, the caller does too, and his memory has to match what was really heard each time.
 - **Making a good caller matter.** Scripted callers ring him for whole nights in our simulator (`tools/callers.mjs`). In the last run, 24 nights each, the bot rats got the cake in 46 % of the nights without a caller, in 42 % with a silent one, and in every night with a charmer. That is how we know that what you say matters, and not only that you rang.
 
@@ -53,7 +53,7 @@ Page for judges: `https://___/call` (one person is enough) · Phone: `___` · Co
 ## Before sending
 
 - [ ] The repository shows a licence (the choice is the owner's)
-- [ ] One real call was made, and the lines marked above were filled in or removed
+- [ ] One real call was made with the real model answering, and every marked line was confirmed, filled in or removed
 - [ ] The video is public and shorter than 3 minutes
 - [ ] The phone number and the page work without a login, until the judging ends
 - [ ] The rules page was read once more: https://twilio.devpost.com/rules

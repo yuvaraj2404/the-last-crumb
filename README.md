@@ -27,7 +27,7 @@ These apps do not come from a store and are not signed with a paid certificate, 
 
 ## Ring Gus
 
-A friend without a computer can play too: by telephone. Gus walks to the phone in the hotel and stops hunting while he talks, so somebody should keep him talking. Try it at `/call` on your own copy. How it works: [docs/CALL.md](docs/CALL.md). Three-minute tour: [docs/JUDGES.md](docs/JUDGES.md).
+A friend can help without playing: by ringing Gus, from a page or, once a Twilio number is connected, from any telephone. Gus walks to the phone in the hotel and stops hunting while he talks, so somebody should keep him talking. Try it at `/call` on your own copy. How it works: [docs/CALL.md](docs/CALL.md). Three-minute tour: [docs/JUDGES.md](docs/JUDGES.md).
 
 ## Run it yourself
 

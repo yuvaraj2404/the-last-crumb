@@ -13,7 +13,7 @@ Open http://localhost:8787/call and press **Ring Gus**. No account and no key is
 
 | To | Do |
 |---|---|
-| Ring from an ordinary room | In the room, press "Friend without a computer? Let them phone Gus" |
+| Ring from an ordinary room | In the room, press "Let a friend ring Gus while you play" |
 | Watch callers play whole nights in the terminal | `node tools/callers.mjs 1 liar show` (also `charmer`, `desi`, `silent`, `shouter`, `babbler`, `tricker`, `quitter`) |
 | Measure a running copy | `node tools/ring.mjs https://your-address 3` |
 | Run the tests | `npm test` |
@@ -89,4 +89,4 @@ A friend without a computer, or one who cannot play a 3D game because of their s
 
 ## What was measured
 
-Nothing here is estimated. The page and `tools/ring.mjs` show times taken in the running call: on the server from the arrival of the caller's words to the first word sent back, and from outside including the way there and back. The recognition of speech and the voice itself come on top and are Twilio's. On a developer machine, with the script, the server's share was 1 to 5 milliseconds. The language model has not been measured yet, because it needs a Cloudflare login.
+Nothing here is estimated. The page and `tools/ring.mjs` show times taken in the running call: on the server from the arrival of the caller's words to the first word sent back, and from outside including the way there and back. The recognition of speech and the voice itself come on top and are Twilio's. In one run of `tools/ring.mjs` against a local copy (six answers, all from the script) the server's share was 1 to 5 milliseconds. The language model has not been measured yet, because it needs a Cloudflare login.
