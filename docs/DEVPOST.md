@@ -52,7 +52,7 @@ Page for judges: `https://___/call` (one person is enough) · Phone: `___` · Co
 
 ## Before sending
 
-- [ ] The repository shows a licence (the choice is the owner's)
+- [ ] The licence (AGPL-3.0, in `LICENSE`) shows on the front page of the repository, which needs it on the main branch
 - [ ] One real call was made with the real model answering, and every marked line was confirmed, filled in or removed
 - [ ] The video is public and shorter than 3 minutes
 - [ ] The phone number and the page work without a login, until the judging ends

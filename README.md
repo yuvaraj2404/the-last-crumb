@@ -67,3 +67,11 @@ npm run build
 ## Credits
 
 Models and materials from [Poly Haven](https://polyhaven.com) (CC0). Gus from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) (MIT). Full list in [public/credits.txt](public/credits.txt).
+
+## Licence
+
+Copyright (C) 2026 yuvaraj2404
+
+The game's own code and design are free software under the [GNU Affero General Public License, version 3](LICENSE). You may use, change and share them. If you publish a changed version, also on a website, you must publish its source code under the same licence.
+
+Models, fonts and libraries made by others keep their own licences, listed in [public/credits.txt](public/credits.txt).

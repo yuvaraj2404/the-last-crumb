@@ -1,6 +1,7 @@
 {
   "name": "last-crumb",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "build": "esbuild client/main.js --bundle --minify --format=esm --outfile=public/game.js && esbuild client/call.js --bundle --minify --format=esm --outfile=public/call.js && esbuild client/voice.js --bundle --minify --format=esm --outfile=public/voice.js",
