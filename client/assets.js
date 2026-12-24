@@ -4,6 +4,13 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 export const A = {}; // gus, rat, items, props
 
+/** Where models come from. The one-player version for game portals swaps this for smaller files (portal/pack.js). */
+export const store = {
+  url: (file, phone) => `models/${phone && file.endsWith('.glb') ? 'phone/' : ''}${file}`,
+  read: (blob) => blob.arrayBuffer(),
+  finish() {},
+};
+
 /** Sends every picture to the graphics card, then drops the copies in normal memory. */
 export function freeCopies(renderer, scenes) {
   const all = new Set();
@@ -50,7 +57,7 @@ async function fetchAll(files, onProgress, phone) {
   };
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   await Promise.all(Object.entries(files).map(async ([key, file]) => {
-    const url = `models/${phone && file.endsWith('.glb') ? 'phone/' : ''}${file}`;
+    const url = store.url(file, phone);
     let r;
     for (let tries = 0; !r?.ok; tries++) { // weak signal, or an update still reaching this part of the world
       if (tries) await new Promise((go) => setTimeout(go, tries * 1500));
@@ -74,7 +81,7 @@ async function fetchAll(files, onProgress, phone) {
       t.channel = 1;
       t.needsUpdate = true;
       out.light = t;
-    } else out[key] = await loader.parseAsync(await blob.arrayBuffer(), '');
+    } else store.finish((out[key] = await loader.parseAsync(await store.read(blob), '')).scene);
   }));
   for (const file of Object.values(out)) if (file.scene) simpleGlass(file.scene);
   return out;

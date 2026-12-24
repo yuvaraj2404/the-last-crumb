@@ -109,6 +109,9 @@ def swing(b):
     return whole + (0.64 if abs(part - 0.5) < 0.01 else 0.64 + (part - 0.5) * 0.72 if part > 0.5 else part * 1.28)
 
 
+WRAP = .2
+
+
 def loop(name, bars, meter, bpm, write, kbps=80, level=0.11):
     """Plays the piece three times and keeps the middle one, so its echo already rings when it starts again."""
     beat, length = 60 / bpm, bars * meter * 60 / bpm
@@ -116,7 +119,11 @@ def loop(name, bars, meter, bpm, write, kbps=80, level=0.11):
     for turn in range(3):
         write(s, lambda bar, b, swung=True, t0=turn * length: t0 + (bar * meter + (swing(b) if swung else b)) * beat, beat)
     x = s.render(length * 3 + 1)
-    x = x[int(length * RATE):int((2 * length + 0.4) * RATE)]
+    a, n, mix, wrap = int(length * RATE), int(length * RATE), int(.06 * RATE), int(WRAP * RATE)
+    body = x[a:a + n].copy()
+    k = np.linspace(0, 1, mix)[:, None]
+    body[-mix:] = body[-mix:] * (1 - k) + x[a - mix:a] * k  # what came before the first bar also comes before it on every return
+    x = np.concatenate([body[-wrap:], body, body[:wrap]])  # spare sound on both sides, as decoders shift the start a little
     x = np.tanh(x * level / rms(x) * 1.15) / 1.15
     save(x, name, kbps)
     return round(length, 5)
@@ -335,4 +342,4 @@ if __name__ == '__main__':
     with Pool() as pool:
         loops = pool.map_async(one_loop, LOOPS, chunksize=1)
         found = effects(pool)
-        json.dump({'loops': dict(zip(LOOPS, loops.get())), 'effects': found}, open(os.path.join(OUT, 'sound.json'), 'w'), separators=(',', ':'))
+        json.dump({'wrap': WRAP, 'loops': dict(zip(LOOPS, loops.get())), 'effects': found}, open(os.path.join(OUT, 'sound.json'), 'w'), separators=(',', ':'))

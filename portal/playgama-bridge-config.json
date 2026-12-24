@@ -1,0 +1,8 @@
+{
+  "disableLoadingLogo": true,
+  "advertisement": {
+    "interstitial": { "placements": [{ "id": "between_nights" }] },
+    "rewarded": { "placements": [{ "id": "second_life" }, { "id": "curtains" }, { "id": "boost" }, { "id": "skip" }] }
+  },
+  "leaderboards": [{ "id": "larder", "isMain": true }]
+}

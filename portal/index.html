@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- bridge -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#121631">
+<title>The Last Crumb</title>
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="preload" href="fonts/limelight-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="portal.css">
+</head>
+<body class="menu booting">
+<canvas id="game" aria-label="Game view"></canvas>
+<div id="shade"></div>
+
+<div id="boot" role="status">
+  <h1>The Last Crumb</h1>
+  <i><b></b></i>
+  <p>Hanging the chandeliers…</p>
+</div>
+
+<main id="home" class="screen" hidden>
+  <header>
+    <h1>The Last Crumb</h1>
+    <p>Steal the wedding cake. Mind the broom.</p>
+  </header>
+  <nav>
+    <button id="go" class="gold"><strong>Play</strong><span></span></button>
+    <button id="tonights"><b>Nights</b><span></span></button>
+    <button id="tohats"><b>Hats</b><span></span></button>
+    <button id="endless"><b>Endless Larder</b><span></span></button>
+  </nav>
+</main>
+
+<main id="nights" class="screen panel" hidden>
+  <h2>Nights</h2>
+  <div id="places"></div>
+  <button class="plain back">Back</button>
+</main>
+
+<main id="wardrobe" class="screen panel" hidden>
+  <h2>Hats</h2>
+  <p class="small">Stars from the nights unlock them.</p>
+  <div id="rack"></div>
+  <button class="plain back">Back</button>
+</main>
+
+<!-- hud -->
+
+<main id="end" class="screen" hidden>
+  <section class="card">
+    <h2></h2>
+    <p id="endwhy"></p>
+    <ul id="goals"></ul>
+    <div id="prize" hidden><img alt=""><p></p><button>Wear it</button></div>
+    <button id="next" class="gold"></button>
+    <button id="boost" class="ad" hidden></button>
+    <button id="skip" class="ad" hidden></button>
+    <div class="row"><button id="again" class="plain">Play again</button><button id="leave" class="plain">All nights</button></div>
+  </section>
+</main>
+
+<div id="loading" role="status" hidden><i></i><span></span></div>
+<dialog id="pause" aria-labelledby="pausetitle">
+  <h2 id="pausetitle">Paused</h2>
+  <p class="small"></p>
+  <label for="sense">Look speed</label>
+  <input id="sense" type="range" min="0.4" max="2" step="0.1" value="1">
+  <button id="resume" class="gold">Keep playing</button>
+  <button id="restart">Start the night again</button>
+  <button id="quit" class="plain">Leave</button>
+</dialog>
+<dialog id="offer" aria-labelledby="offertitle">
+  <h2 id="offertitle"></h2>
+  <p></p>
+  <button id="take" class="ad gold"></button>
+  <button id="refuse" class="plain">No, end the night</button>
+</dialog>
+<button id="menu" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+<!-- mute -->
+<script type="module" src="game.js"></script>
+</body>
+</html>

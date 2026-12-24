@@ -110,7 +110,7 @@ export function createHud(icons) {
     time(left, total) {
       once('time', left, () => {
         $('#time').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-        $('#clock b').style.width = `${(1 - left / total) * 100}%`;
+        $('#clock b').style.width = `${Math.max(0, 1 - left / total) * 100}%`;
         $('#clock').classList.toggle('late', left <= 30);
       });
     },

@@ -1,0 +1,108 @@
+/* On top of style.css: the screens that only the one-player edition has. */
+body { touch-action: none; }
+button svg { fill: currentColor; }
+.star { width: 1.15em; height: 1.15em; vertical-align: -.2em; fill: rgb(255 243 220 / .28); }
+.star.on, .got .star, #tonights .star, #rack .star { fill: var(--gold); }
+.lock { width: 1.1em; height: 1.1em; vertical-align: -.2em; margin-right: 4px; fill: currentColor; opacity: .7; }
+button.ad { display: flex; align-items: center; justify-content: center; gap: 10px; border-color: var(--mint); color: var(--mint); font-weight: 700; }
+button.ad.gold { color: var(--night); border-color: var(--gold); }
+button.ad small { display: block; font-size: 13px; font-weight: 400; opacity: .85; }
+.film { width: 26px; height: 26px; flex: none; margin-top: -3px; }
+
+#boot { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; padding: 24px; background: radial-gradient(ellipse at 50% 42%, #2a3168, var(--night) 68%); }
+#boot h1 { font-size: clamp(44px, 9vw, 104px); color: var(--gold); }
+#boot i { display: block; width: min(340px, 70vw); height: 10px; border-radius: 9px; background: rgb(255 243 220 / .16); overflow: hidden; }
+#boot b { display: block; width: 4%; height: 100%; border-radius: 9px; background: var(--gold); transition: width .3s; }
+#boot p { font-weight: 400; }
+#boot.stuck i { display: none; }
+.booting #menu, .booting #mute { display: none; }
+
+#home { gap: 30px; }
+#home h1 { max-width: 7ch; }
+#home nav { width: min(430px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#home nav button { display: grid; gap: 2px; justify-items: start; text-align: left; line-height: 1.15; }
+#home nav button span { font-size: 15px; font-weight: 400; }
+#home nav button b { font-weight: 700; }
+#go { grid-column: 1 / -1; padding: 17px 22px 14px !important; }
+#go strong { font: 400 34px/1 Limelight, Georgia, serif; }
+#go span { font-size: 17px !important; }
+#endless { grid-column: 1 / -1; }
+
+.panel { gap: 14px; justify-content: flex-start; background: rgb(18 22 49 / .78); padding-left: max(4vw, var(--safe-l)); }
+.panel h2 { font-size: clamp(34px, 5vw, 56px); color: var(--gold); }
+.panel .back { justify-self: start; align-self: flex-start; padding-left: 0; }
+#places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 22px; max-width: 1180px; }
+#places section { display: grid; gap: 5px; align-content: start; }
+#places header { display: flex; align-items: center; gap: 12px; margin-bottom: 3px; }
+#places header img { width: 74px; height: 50px; object-fit: cover; border-radius: 9px; }
+#places h3 { font-size: 21px; }
+#places .locked header { opacity: .55; }
+#places button { display: grid; grid-template-columns: 1.6em 1fr auto; align-items: center; gap: 6px; text-align: left; padding: 9px 12px 6px; min-height: 44px; font-size: 17px; line-height: 1.1; }
+#places button i { font: 400 19px/1 Limelight, Georgia, serif; color: var(--gold-hi); }
+#places button b { font-weight: 600; }
+#places button span { white-space: nowrap; }
+#places .now { border-color: var(--gold); background: rgb(245 179 53 / .22); }
+
+#rack { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; width: min(720px, 100%); }
+#rack button { position: relative; padding: 6px; aspect-ratio: 1; background: rgb(255 243 220 / .1); }
+#rack button[aria-pressed=true] { border-color: var(--gold); background: rgb(245 179 53 / .28); }
+#rack button:disabled { opacity: 1; }
+#rack button:disabled img { filter: brightness(0); opacity: .5; }
+#rack img { width: 100%; height: 100%; object-fit: contain; display: block; }
+#rack span { position: absolute; inset: auto 0 8px; font-weight: 700; }
+
+#goals { list-style: none; padding: 0; display: grid; gap: 7px; font-size: 18px; font-weight: 400; }
+#goals li { display: flex; align-items: center; gap: 12px; }
+#goals .star { width: 34px; height: 34px; margin: -3px 0; flex: none; }
+#goals .got { font-weight: 600; }
+#goals .got .star { animation: pop .5s var(--at) both cubic-bezier(.3, 1.8, .5, 1); }
+#goals .had .star { fill: rgb(245 179 53 / .5); }
+@keyframes pop { 0% { transform: scale(0) rotate(-60deg); } 100% { transform: none; } }
+#prize { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 14px; background: rgb(245 179 53 / .2); }
+#prize img { width: 60px; height: 60px; object-fit: contain; }
+#prize p { flex: 1; font-weight: 700; }
+.row { display: flex; gap: 8px; }
+.row button { flex: 1; }
+
+#lives { position: absolute; top: var(--safe-t); left: var(--safe-l); display: flex; gap: 4px; height: 26px; }
+#lives svg { width: 26px; height: 26px; fill: var(--cream); filter: drop-shadow(0 1px 3px rgb(10 12 30 / .8)); }
+#hud #loot { top: calc(var(--safe-t) + 36px); }
+#coach { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 78px); translate: -50%; width: max-content; max-width: min(560px, 88vw); padding: 13px 20px 10px; border-radius: 16px; background: rgb(18 22 49 / .86); border: 2px solid var(--gold); font-size: 20px; line-height: 1.35; text-align: center; text-shadow: none; }
+#coach kbd { margin: 0 2px; }
+#coach b { color: var(--gold-hi); }
+#coach.new { animation: coach .45s both cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes coach { 0% { opacity: 0; transform: translateY(14px) scale(.94); } 100% { opacity: 1; transform: none; } }
+
+#offer { margin: auto; width: min(400px, 88vw); padding: 28px 26px 16px; border: 2px solid var(--gold); border-radius: 18px; background: var(--night); color: var(--cream); text-align: center; }
+#offer[open] { display: grid; gap: 14px; }
+#offer::backdrop { background: rgb(10 12 30 / .6); }
+#offer h2 { font-size: 32px; color: var(--gold); }
+#offer p { font-weight: 400; font-size: 18px; }
+#pause p { font-weight: 600; color: var(--gold-hi); }
+
+@media (max-width: 900px) {
+  #places { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #home { justify-content: safe flex-end; padding-bottom: calc(var(--safe-b) + 24px); }
+}
+@media (max-width: 560px) {
+  #places { grid-template-columns: minmax(0, 1fr); }
+  #rack { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .touch #coach { bottom: calc(var(--safe-b) + 268px); font-size: 18px; }
+}
+@media (max-height: 520px) and (min-width: 560px) {
+  #home { justify-content: flex-start; padding-bottom: var(--safe-b); }
+  #home nav { flex: 1; gap: 8px; }
+  #home nav button { padding: 9px 14px 6px; min-height: 44px; }
+  #go strong { font-size: 27px; }
+  .panel { gap: 8px; }
+  .panel h2 { font-size: 30px; }
+  #end .card { gap: 8px; width: min(560px, 100%); }
+  #end h2 { font-size: 36px; }
+  #goals { font-size: 16px; gap: 4px; }
+  #goals .star { width: 26px; height: 26px; }
+  #rack { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; width: 100%; }
+  #rack span { inset: auto 0 2px; font-size: 13px; }
+  #lives svg { width: 22px; height: 22px; }
+  .touch #coach { bottom: calc(var(--safe-b) + 34px); font-size: 17px; max-width: 44vw; padding: 9px 14px 6px; }
+}
+@media (prefers-reduced-motion: reduce) { #goals .got .star, #coach.new { animation: none; } }

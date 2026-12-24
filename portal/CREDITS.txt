@@ -1,0 +1,7 @@
+The Last Crumb
+
+Models and textures: Poly Haven (CC0). Caretaker: Microsoft Rocketbox (MIT).
+Sound: written for this game and played by the FluidR3 GM soundfont by Frank Wen (MIT), with interface sounds by Kenney (CC0).
+Fonts: Limelight and Josefin Sans (SIL Open Font License 1.1).
+Code: three.js (MIT), cannon-es (MIT), meshoptimizer (MIT), fflate (MIT).
+playgama-bridge.js: Playgama Bridge, unmodified (LGPL-3.0), https://github.com/Playgama/bridge

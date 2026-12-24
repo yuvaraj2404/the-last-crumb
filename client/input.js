@@ -5,7 +5,7 @@ const EASE_MOUSE = 45, EASE_TOUCH = 17;
 const EDGE = 0.08, EDGE_TURN = 2.4;
 
 /** Keyboard + mouse and touch, both feeding the same { mx, my, run, yaw, pitch }. */
-export function createInput({ onAction, onSqueak, onPower }) {
+export function createInput({ onAction, onSqueak, onPower, touch = matchMedia('(pointer: coarse)').matches }) {
   const $ = (s) => document.querySelector(s);
   const canvas = $('#game'), base = $('#stick'), knob = $('#stick i');
   const keys = new Set();
@@ -48,7 +48,7 @@ export function createInput({ onAction, onSqueak, onPower }) {
     input.touch = true;
     document.body.classList.add('touch');
   };
-  if (matchMedia('(pointer: coarse)').matches) setTouch();
+  if (touch) setTouch();
 
   addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey) return;

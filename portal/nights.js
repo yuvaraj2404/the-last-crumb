@@ -1,7 +1,7 @@
 // The one-player campaign: 24 nights in six places. Each night is one of the five games with its own list, clock and Gus.
 import { RULES } from '../src/modes.js';
-import { BOT, GAMES, LOOT } from '../shared/config.js';
-import { dist, pick } from '../src/bots.js';
+import { BOT, LOOT, TICK } from '../shared/config.js';
+import { dist } from '../src/bots.js';
 
 const shuffle = (list) => list.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
 const homeward = (map, p) => Math.min(...map.homes.map((h) => dist(p, h)));
@@ -93,7 +93,7 @@ export function optionsFor(n, ease = 0) {
       const more = EXTRA.seconds + item.need * 2;
       game.left += more;
       game.night = Math.max(game.night, game.left);
-      BOT[level] = { ...gusAt(n.gus + (game.home = (game.home ?? 0) + 1) * EXTRA.gus), night: n.seconds };
+      BOT[level] = { ...gusAt(n.gus + (game.trips = (game.trips ?? 0) + 1) * EXTRA.gus), night: n.seconds };
     };
     rules.view = (game) => ({ points: game.points });
   }
@@ -105,6 +105,12 @@ export function optionsFor(n, ease = 0) {
   };
   if (n.mode === 'crown') rules.start = (game) => (base.start(game), (game.target = n.target));
   if (n.mode === 'rivals') rules.start = (game) => (base.start(game), (game.target = n.target));
+  if (n.first) rules.tick = (game) => {
+    // The first thing is for learning: Gus sleeps until it is home, and the clock waits for the first grab.
+    if (game.items.some((i) => i.state === 'home')) return;
+    game.gus.stun = Math.max(game.gus.stun, 1.5);
+    if (game.items.every((i) => !i.carriers.length)) game.left = Math.min(n.seconds, game.left + TICK);
+  };
   if (n.cousins) {
     const start = rules.start;
     rules.start = (game) => {

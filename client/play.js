@@ -11,11 +11,14 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const mix = (a, b, t) => a + (b - a) * t;
 const mixAngle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
-/** loading(text) covers the screen while a map is fetched; an empty text uncovers it. show(name) switches between the page's screens. */
-export function createPlay({ map, phone, input, audio, view, hud, show, loading }) {
+/**
+ * loading(text) covers the screen while a map is fetched; an empty text uncovers it. show(name) switches between the page's screens.
+ * lag = how far in the past others are drawn at best, ms: it hides the bumps of a network, and can be shorter without one.
+ */
+export function createPlay({ map, phone, input, audio, view, hud, show, loading, lag = 110 }) {
   let net = null, round = null, screen = 'home', stopped = false;
   const me = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, e: 0, stamina: 1, tired: false, power: null, zoom: 0, snap: true, fixed: 0, ox: 0, oz: 0, held: false };
-  let snaps = [], offset = null, delay = 120, lastSnap = 0, gap = 60; // delay = how far in the past others are drawn, ms
+  let snaps = [], offset = null, delay = lag + 10, lastSnap = 0, gap = 60; // delay = how far in the past others are drawn, ms
 
   /** The server puts me somewhere else. (ox, oz) keeps the picture where it was, then lets it catch up; far moves (tunnel, cage) are instant. */
   function correct(x, z) {
@@ -89,7 +92,8 @@ export function createPlay({ map, phone, input, audio, view, hud, show, loading 
     show('game');
     const twist = hud.twistNote(m.twist);
     const game = GAMES[m.mode];
-    if (m.role === 'gus') hud.card('You are Gus', `${game.gus} Hit an ordinary rat and you slip. Your whistle makes ordinary rats freeze.`, twist);
+    if (m.card) hud.card(m.card.title, m.card.text, m.card.note ?? twist);
+    else if (m.role === 'gus') hud.card('You are Gus', `${game.gus} Hit an ordinary rat and you slip. Your whistle makes ordinary rats freeze.`, twist);
     else hud.card(game.name, `${game.rat} ${m.gus ? `${m.gus} is Gus and` : 'Gus'} wakes up in 8 seconds.`, twist);
   }
   /** Everything that needs the building to stand. */
@@ -107,7 +111,7 @@ export function createPlay({ map, phone, input, audio, view, hud, show, loading 
     // On a bumpy connection, wait a little longer so that there is always a next position to glide to.
     if (lastSnap) gap = Math.max(now - lastSnap, gap * 0.97);
     lastSnap = now;
-    delay += (Math.max(110, Math.min(260, gap + 50)) - delay) * 0.05;
+    delay += (Math.max(lag, Math.min(260, gap + lag - 60)) - delay) * 0.05;
     // Follow the fastest packets, so a late one does not shift the clock.
     offset = offset === null || lead > offset ? lead : offset + (lead - offset) * 0.02;
     m.rat = new Map(m.r.map((r) => [r[0], r]));
@@ -275,7 +279,7 @@ export function createPlay({ map, phone, input, audio, view, hud, show, loading 
     view.open(dt);
     me.snap = false;
     view.torch(g.x, 2.8, g.z, g.yaw, isGus ? input.pitch : -0.28, !isGus);
-    view.world.update(dt, 1 - s.left / round.night, round.twist !== 'blackout' ? 0 : isGus ? 1 : 0.86, me); // rats see better in the dark
+    view.world.update(dt, Math.max(0, 1 - s.left / round.night), round.twist !== 'blackout' ? 0 : isGus ? 1 : 0.86, me); // rats see better in the dark
     audio.listener(me.x, me.z, input.yaw);
 
     // display
@@ -402,6 +406,7 @@ export function createPlay({ map, phone, input, audio, view, hud, show, loading 
     /** Freezes the picture while the rules stand still, and forgets the old clock when they go on. */
     freeze(on) {
       stopped = on;
+      snaps = snaps.slice(-1);
       offset = null;
       lastSnap = 0;
     },
