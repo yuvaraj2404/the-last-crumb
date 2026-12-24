@@ -3,7 +3,8 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "build": { "command": "npm run build", "watch_dir": ["client", "shared", "src"] },
-  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/ws/*"] },
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/ws/*", "/phone/*"] },
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "DESK", "class_name": "Desk" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Desk"] }]
 }

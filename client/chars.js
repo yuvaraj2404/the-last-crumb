@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { A, solid } from './assets.js';
 import { broom } from './loot.js';
+import { buildReceiver } from './telephone.js';
 import { F, FLING, HATS } from '../shared/config.js';
 
 const HALF = Math.PI / 2;
@@ -211,12 +212,18 @@ export class Gus {
     this.broom = new THREE.Group().add(broom());
     this.broom.children[0].position.y = -1.5;
     this.group.add(this.broom);
+    this.receiver = buildReceiver(); // the telephone at his ear, for rooms where somebody may ring
+    this.receiver.scale.setScalar(1.25);
+    this.receiver.visible = false;
+    this.group.add(this.receiver);
+    this.call = 0;
     this.weights = { idle: 1, walk: 0, run: 0 };
     this.swing = this.fall = 0;
     this.stride = 0;
   }
 
-  update(dt, speed, stunned, swinging) {
+  update(dt, speed, stunned, swinging, phone = false) {
+    this.call = Math.max(0, Math.min(1, this.call + (phone ? dt : -dt) * 4));
     const run = Math.max(0, Math.min(1, (speed - 3.2) / 1)), walk = Math.min(1, speed / 0.8) * (1 - run);
     for (const [k, w] of Object.entries({ idle: Math.max(0, 1 - run - walk), walk, run })) {
       this.weights[k] += (w - this.weights[k]) * Math.min(1, dt * 8);
@@ -242,6 +249,10 @@ export class Gus {
     const s = Math.sin(this.swing * HALF), base = new THREE.Vector3(-0.34, 2.05, 0.62), tip = new THREE.Vector3(0.62, 0.75, 1.15);
     base.lerp(new THREE.Vector3(-0.2, 2.2, 0.75), s);
     tip.lerp(new THREE.Vector3(0.1, 0.2, 2.5), s);
+    // On the telephone the broom stands beside him in one hand.
+    const c = this.call * (1 - s);
+    base.lerp(new THREE.Vector3(-0.72, 2.0, 0.5), c);
+    tip.lerp(new THREE.Vector3(-0.8, 0.3, 0.62), c);
     if (this.swing > 0 && this.swing < 0.5) tip.y += Math.sin(this.swing * Math.PI * 2) * 1.6;
     const dir = tip.clone().sub(base).normalize();
     this.broom.position.copy(base).addScaledVector(dir, 0.62);
@@ -249,7 +260,12 @@ export class Gus {
     this.group.updateMatrixWorld(true);
     const at = (d) => this.group.localToWorld(base.clone().addScaledVector(dir, d));
     this.reach(this.arm, this.fore, this.hand, at(0.05), -1);
-    this.reach(this.larm, this.lfore, this.bone('L_Hand'), at(0.72), 1);
+    this.receiver.visible = this.call > 0.5;
+    if (!this.call) return this.reach(this.larm, this.lfore, this.bone('L_Hand'), at(0.72), 1);
+    const head = this.group.worldToLocal(this.bone('Head').getWorldPosition(new THREE.Vector3())), ear = head.clone().add(new THREE.Vector3(0.3, 0.12, 0.14));
+    this.reach(this.larm, this.lfore, this.bone('L_Hand'), at(0.72).lerp(this.group.localToWorld(ear.clone()), this.call), 1);
+    this.receiver.position.copy(ear);
+    this.receiver.rotation.set(-0.35, Math.PI / 2 + Math.PI, 0, 'YXZ');
   }
 
   /** Two-bone reach: shoulder and elbow bend so that the hand lands on the target. */

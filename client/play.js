@@ -141,6 +141,9 @@ export function createPlay({ map, phone, input, audio, view, hud, show, loading 
     }
     if (k === 'crown') hud.toast(name === round.friends?.[round.eid]?.name ? 'You are king! Keep running.' : `${name} has the crown.`), view.burst(x, 0.6, z, [0xffd94a, 0xfff2b0], 20, 2.2, 0.03);
     if (k === 'crownlost') hud.toast('The crown is up for grabs.');
+    if (k === 'pickup') hud.toast('Gus is on the telephone. Go, go, go!');
+    if (k === 'hangup') hud.toast('Gus has put the telephone down.');
+    if (k === 'pulled') hud.toast('The caller pulled him back!');
     if (k === 'whistle') hud.alert(rat ? 'Whistle! Freeze!' : 'Watch who moves', rat, (WHISTLE.warn + WHISTLE.hold) * 1000);
   }
 
@@ -181,7 +184,7 @@ export function createPlay({ map, phone, input, audio, view, hud, show, loading 
       return jump ? { eid: r[0], x: r[1], z: r[2], yaw: r[3], flags: r[4] } : { eid: r[0], x: mix(o[1], r[1], k), z: mix(o[2], r[2], k), yaw: mixAngle(o[3], r[3], k), flags: r[4] };
     });
     const items = b.it.map((r, j) => ({ x: mix(a.it[j][0], r[0], k), z: mix(a.it[j][1], r[1], k), yaw: mixAngle(a.it[j][2], r[2], k), state: r[3], carriers: r[4] }));
-    return { rats, items, gus: { x: mix(a.g[0], b.g[0], k), z: mix(a.g[1], b.g[1], k), yaw: mixAngle(a.g[2], b.g[2], k), stun: b.g[3], swing: b.g[4] } };
+    return { rats, items, gus: { x: mix(a.g[0], b.g[0], k), z: mix(a.g[1], b.g[1], k), yaw: mixAngle(a.g[2], b.g[2], k), stun: b.g[3], swing: b.g[4], phone: !!b.cl && b.cl.st !== 'idle' && b.cl.st !== 'ring' } };
   }
 
   function moveMe(dt, flags, stun, now) {
@@ -264,6 +267,7 @@ export function createPlay({ map, phone, input, audio, view, hud, show, loading 
     }
     const g = isGus ? { x: me.x, z: me.z, yaw: input.yaw, stun, swing: s.g[4] } : now.gus;
     if (view.moveGus(dt, g, !isGus)) audio.play('thud', g.x, g.z), !isGus && view.kick(0.5, g.x, g.z); // a rat feels him coming
+    view.telephone(s.cl?.at, s.cl?.st);
     view.items(dt, now.items, s.tl, s.sp, !isGus);
     view.physics(dt, [...now.rats.filter((r) => !(r.flags & (F.HIDDEN | F.CAGED | F.FLUNG))).map((r) => ({ id: r.eid, ...(r.eid === round.eid ? body : { x: r.x, z: r.z }), r: 0.2 })), { id: 'gus', x: g.x, z: g.z, r: 0.42 }, ...now.items.map((it, i) => ({ id: 'i' + i, x: it.x, z: it.z, r: LOOT[round.loot[i]].r * 0.8, state: it.state })).filter((it) => it.state !== 2)]);
     view.ground(s.c, s.b);
@@ -355,6 +359,7 @@ export function createPlay({ map, phone, input, audio, view, hud, show, loading 
       view.rats(dt, extras);
       view.moveGus(dt, { x: 0, z: 0, yaw: 0 }, false);
       view.crown(null);
+      view.telephone(null);
       view.physics(dt, extras.map((n) => ({ id: n.eid, x: n.x, z: n.z, r: 0.2 })));
       view.tour(dt);
       view.world.update(dt, 0.35, 0, map.cake);
@@ -378,7 +383,8 @@ export function createPlay({ map, phone, input, audio, view, hud, show, loading 
       hud.power(m.kind);
       if (m.kind) hud.toast(`${POWERS[m.kind].name}: ${POWERS[m.kind].hint}`), audio.play('crumb');
       if (m.used === 'zoom') me.zoom = POWERS.zoom.time;
-    } else if (m.t === 'ev') onEvent(m);
+    } else if (m.t === 'say') hud.say(m.text);
+    else if (m.t === 'ev') onEvent(m);
     else return false;
     return true;
   }

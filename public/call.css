@@ -1,0 +1,97 @@
+/* The page where you ring Gus: the hotel on the left, the night desk on the right. Colours and type come from style.css. */
+.callpage { --desk: 430px; overflow: hidden; -webkit-user-select: auto; user-select: auto; }
+.callpage #hud { right: var(--desk); background: linear-gradient(90deg, rgb(18 22 49 / .62), transparent 270px); }
+.callpage #toasts { width: 80%; }
+.callpage #markers { inset: 0; }
+#desk { position: fixed; inset: 0 0 0 auto; width: var(--desk); display: flex; flex-direction: column; gap: 14px; padding: calc(var(--safe-t) + 8px) var(--safe-r) var(--safe-b) 24px; background: rgb(18 22 49 / .93); border-left: 1px solid rgb(245 179 53 / .35); }
+#desk header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+#desk h1 { font-size: 31px; color: var(--gold); white-space: nowrap; }
+#help { padding: 6px 0; font-size: 15px; min-height: 44px; font-size: 16px; white-space: nowrap; }
+#before { display: grid; gap: 12px; font-weight: 400; }
+#before[hidden], #during[hidden] { display: none; }
+#ring { font-size: 22px; min-height: 60px; }
+#trouble { color: var(--red); font-size: 16px; }
+#trouble:empty, #how:empty { display: none; }
+
+#mood { display: grid; gap: 8px; }
+#doing { font: 400 20px/1.2 Limelight, Georgia, serif; color: var(--gold-hi); min-height: 1.2em; }
+.meter { display: grid; grid-template-columns: 74px 1fr 34px; align-items: center; gap: 10px; font-size: 16px; }
+.meter i { display: block; height: 10px; border-radius: 9px; background: rgb(255 243 220 / .16); overflow: hidden; }
+.meter b { display: block; height: 100%; width: 50%; border-radius: 9px; background: var(--mint); transition: width .5s, background .5s; }
+.meter b.low { background: var(--red); }
+#patience { background: var(--gold); }
+.meter output { text-align: right; font-variant-numeric: tabular-nums; }
+
+#talk { flex: 1 1 0; min-height: 0; overflow-y: auto; list-style: none; padding: 0 6px 0 0; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: rgb(255 243 220 / .3) transparent; }
+#talk:empty { visibility: hidden; }
+#talk > :first-child { margin-top: auto; }
+#talk li { font-weight: 400; line-height: 1.36; overflow-wrap: anywhere; }
+#talk .who { display: block; font-size: 14px; font-weight: 700; color: var(--gold); }
+#talk .manager .who { color: #a9b6f2; }
+#talk .nibs .who { color: var(--mint); }
+#talk .nibs p { font-style: italic; }
+#talk .me { align-self: flex-end; max-width: 86%; padding: 9px 13px 7px; border-radius: 12px 12px 3px 12px; background: var(--cream); color: var(--night); }
+#talk s { color: rgb(255 243 220 / .5); text-decoration-thickness: 1px; }
+#talk .slip { font-size: 15px; padding: 8px 12px 6px; border-radius: 8px; background: rgb(255 243 220 / .09); }
+#talk .slip summary { cursor: pointer; list-style-position: outside; margin-left: 14px; }
+#talk .slip strong { color: var(--gold-hi); }
+#talk .slip.no strong { color: var(--red); }
+#talk .slip ul { list-style: none; padding: 6px 0 2px 14px; }
+#talk .slip li { display: grid; grid-template-columns: 42px 1fr; }
+#talk .slip li b { font-variant-numeric: tabular-nums; }
+#talk .note { font-size: 14px; color: rgb(255 243 220 / .72); }
+
+#during { display: grid; gap: 10px; }
+#ideas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-right: calc(-1 * var(--safe-r)); padding-right: var(--safe-r); }
+#ideas button { flex: none; font-size: 15px; font-weight: 400; padding: 9px 13px 6px; min-height: 44px; border-radius: 22px; }
+#type { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+#type button { background: var(--gold); border-color: var(--gold); color: var(--night); font-weight: 700; }
+#tools { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr; gap: 6px; }
+#tools button { font-size: 15px; padding: 10px 4px 7px; white-space: nowrap; }
+#mic { touch-action: none; }
+#mic.on { background: var(--red); border-color: var(--red); color: var(--night); }
+#hang { border-color: var(--red); }
+#keypad { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#keypad[hidden] { display: none; }
+#keypad button { display: grid; grid-template-columns: 22px 1fr; text-align: left; align-items: center; font-size: 14px; font-weight: 400; line-height: 1.15; padding: 7px 10px 5px; min-height: 44px; }
+#keypad b { font: 400 20px/1 Limelight, Georgia, serif; color: var(--gold-hi); }
+
+#result { padding: 16px 18px 12px; border-radius: 14px; background: var(--cream); color: var(--night); }
+#result h2 { font-size: 26px; margin-bottom: 6px; }
+#result p { font-weight: 400; }
+#desk footer { border-top: 1px solid rgb(255 243 220 / .16); padding-top: 10px; display: grid; gap: 4px; }
+#speed { font-size: 15px; font-weight: 400; }
+#room a { color: var(--gold-hi); }
+
+#leaving { position: fixed; left: 0; right: var(--desk); top: 20%; text-align: center; pointer-events: none; text-shadow: 0 2px 6px rgb(10 12 30 / .9); }
+#leaving h2 { font-size: clamp(38px, 5.4vw, 76px); color: var(--gold-hi); }
+#leaving p { font-size: 20px; margin: 8px 0 12px; }
+#leaving i { display: block; width: min(320px, 60%); height: 10px; margin: auto; border-radius: 9px; background: rgb(18 22 49 / .8); overflow: hidden; }
+#leaving b { display: block; height: 100%; background: var(--red); }
+#looks { position: fixed; left: var(--safe-l); bottom: var(--safe-b); display: flex; gap: 6px; }
+#looks button { min-height: 44px; padding: 9px 14px 6px; font-size: 15px; }
+#looks button[aria-checked=true] { background: var(--cream); color: var(--night); border-color: var(--cream); }
+
+#guide { margin: auto; width: min(560px, 92vw); max-height: 88dvh; overflow-y: auto; padding: 28px 28px 22px; border: 2px solid var(--gold); border-radius: 18px; background: var(--night); color: var(--cream); font-weight: 400; line-height: 1.4; }
+#guide::backdrop { background: rgb(10 12 30 / .6); }
+#guide h2 { font-size: 30px; color: var(--gold); }
+#guide ol { padding-left: 22px; display: grid; gap: 10px; margin: 16px 0; }
+#guide p { margin-bottom: 14px; }
+
+@media (max-width: 1000px) { .callpage { --desk: 380px; } #desk h1 { font-size: 27px; } }
+@media (max-height: 660px) and (min-width: 761px) { #desk { gap: 9px; } #room { display: none; } #tools button { min-height: 42px; } }
+@media (max-width: 760px) {
+  .callpage { --desk: 0px; }
+  .callpage #hud { bottom: 62dvh; }
+  #desk { inset: 38dvh 0 0; width: auto; padding: 14px 16px var(--safe-b); gap: 10px; border-left: 0; border-top: 1px solid rgb(245 179 53 / .35); }
+  #desk h1 { font-size: 26px; }
+  #before { gap: 8px; }
+  .callpage #loot { grid-template-columns: repeat(4, auto); }
+  .callpage #loot div { display: none; }
+  .callpage #loot img { width: 26px; height: 26px; }
+  #looks { left: auto; right: 10px; bottom: calc(62dvh + 8px); }
+  #leaving { top: 9dvh; }
+  #leaving p { font-size: 17px; margin: 4px 0 8px; }
+  #room { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .meter b { transition: none; } }

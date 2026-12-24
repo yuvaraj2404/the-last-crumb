@@ -91,6 +91,16 @@ export function createAudio() {
     knock: (o) => tone(o, { f0: 210, f1: 120, dur: 0.06, vol: 0.25 }),
     clink: (o) => [2350, 3420, 5100].forEach((f, i) => tone(o, { f0: f * (0.96 + Math.random() * 0.08), dur: 0.22 - i * 0.05, vol: 0.1 })),
     clang: (o) => [870, 1420, 2210, 3170].forEach((f, i) => tone(o, { type: 'triangle', f0: f * (0.97 + Math.random() * 0.06), dur: 0.4 - i * 0.07, vol: 0.09 })),
+    ring(o) {
+      for (const at of [0, 0.75]) for (let i = 0; i < 12; i++) tone(o, { type: 'triangle', f0: i % 2 ? 1480 : 1870, t: at + i * 0.045, dur: 0.09, vol: 0.22 });
+    },
+    pickup: (o) => noise(o, { f0: 1800, dur: 0.05, vol: 0.5 }),
+    hangup(o) {
+      noise(o, { f0: 700, dur: 0.09, vol: 0.7 });
+      tone(o, { type: 'triangle', f0: 1480, dur: 0.35, vol: 0.12 });
+    },
+    tray: (o) => [0, 0.1, 0.18, 0.33, 0.5].forEach((t, i) => (tone(o, { type: 'triangle', f0: 870 + i * 230, t, dur: 0.35, vol: 0.3 }), noise(o, { type: 'highpass', f0: 2400, t, dur: 0.07, vol: 0.4 }))),
+    pulled: (o) => tune(o, [659, 523, 659, 880], 0.07, 0.16, 'triangle', 0.22),
     tick: (o) => tone(o, { f0: 1000, dur: 0.05, vol: 0.15 }),
   };
 

@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild client/main.js --bundle --minify --format=esm --outfile=public/game.js",
-    "dev": "wrangler dev --ip 0.0.0.0 --port 8787",
+    "build": "esbuild client/main.js --bundle --minify --format=esm --outfile=public/game.js && esbuild client/call.js --bundle --minify --format=esm --outfile=public/call.js && esbuild client/voice.js --bundle --minify --format=esm --outfile=public/voice.js",
+    "dev": "wrangler dev --local --var GUS_BRAIN:script --ip 0.0.0.0 --port 8787",
+    "dev:model": "wrangler dev --ip 0.0.0.0 --port 8787",
     "test": "node --test",
     "assets": "tools/build.sh"
   },
@@ -18,6 +19,7 @@
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
+    "@twilio/voice-sdk": "^2.19.2",
     "esbuild": "^0.28.2",
     "meshoptimizer": "^1.3.0",
     "sharp": "^0.35.6",

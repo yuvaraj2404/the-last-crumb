@@ -2,6 +2,9 @@ import { DurableObject } from 'cloudflare:workers';
 import { Game } from './game.js';
 import { TICK } from '../shared/config.js';
 import { MAPS } from '../shared/maps.js';
+import { Office } from './call/office.js';
+import { phone } from './call/door.js';
+import { Book } from './call/book.js';
 import assetlinks from '../android/assetlinks.json';
 
 export default {
@@ -9,6 +12,7 @@ export default {
     const path = new URL(request.url).pathname, room = path.match(/^\/ws\/([A-Z]{4})$/)?.[1];
     // Proves to Android that the app and this site belong together, so the app runs full screen.
     if (path === '/.well-known/assetlinks.json') return Response.json(assetlinks);
+    if (path.startsWith('/phone/')) return phone(request, env);
     if (!room) return env.ASSETS.fetch(request);
     return env.ROOMS.getByName(room).fetch(request);
   },
@@ -16,11 +20,25 @@ export default {
 
 const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
 
+/** The night desk: one book for all rooms, with who rang before and how often today. */
+export class Desk extends DurableObject {
+  book = new Book(this.ctx.storage);
+  open(from, kind) { return this.book.open(from, kind); }
+  close(id, note) { return this.book.close(id, note); }
+  forget(id) { return this.book.forget(id); }
+  mayThink(kind) { return this.book.mayThink(kind); }
+  list(code) { return this.book.list(code); }
+  room(keys) { return this.book.room(keys); }
+  mayAsk(from) { return this.book.mayAsk(from); }
+  async mayCall(from) { return this.book.mayCall(await this.book.hash(from), 'relay', false); }
+}
+
 /** One room code = one of these. The whole round lives in memory and ends when everyone leaves. */
 export class Room extends DurableObject {
   sockets = new Map();
   timer = null;
   game = this.newGame();
+  office = null; // only rooms with a telephone or a watcher have one
 
   newGame() {
     return new Game((id, msg) => {
@@ -32,10 +50,21 @@ export class Room extends DurableObject {
 
   /** A plain request asks which map is being played, so that a guest can fetch the right one at once. */
   fetch(request) {
+    const line = new URL(request.url).pathname.match(/^\/phone\/(watch|line|relay)\/([A-Z]{4})$/);
+    if (line) return this.answer(line[1], line[2], new URL(request.url).host);
     if (request.headers.get('Upgrade') !== 'websocket') return Response.json({ map: this.game.options.map });
     const [client, server] = Object.values(new WebSocketPair());
     server.accept();
     this.attach(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  answer(kind, code, host) {
+    this.office ??= new Office(this, this.env, this.env.DESK?.getByName('desk'));
+    Object.assign(this.office, { code, host });
+    const [client, server] = Object.values(new WebSocketPair());
+    server.accept();
+    kind === 'watch' ? this.office.watch(server) : this.office.dial(server, kind);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -90,13 +119,15 @@ export class Room extends DurableObject {
       last = now;
       try {
         this.game.tick(dt);
+        this.office?.tick(dt);
       } catch (e) {
         console.error(e);
       }
-      if (this.sockets.size || this.game.players.size) return;
+      if (this.sockets.size || this.game.players.size || this.office?.busy) return;
       clearInterval(this.timer);
       this.timer = null;
       this.game = this.newGame();
+      this.office = null;
     }, TICK * 1000);
   }
 }

@@ -38,6 +38,8 @@ export class Game {
     this.rounds = 0;
     this.clock = 0;
     this.seats = 0;
+    this.line = null; // Gus on the telephone (src/call/body.js)
+    this.watch = null; // hears everything rats hear, without playing
   }
 
   // ---------- people ----------
@@ -113,15 +115,18 @@ export class Game {
 
   all(msg) {
     for (const id of this.players.keys()) this.send(id, msg);
+    this.watch?.(msg);
   }
 
   event(k, at, extra) {
+    this.line?.heard(k, at, extra);
     this.all({ t: 'ev', k, x: round2(at.x), z: round2(at.z), ...extra });
   }
 
   /** For things that would tell Gus which rats are players. */
   ratEvent(k, at, extra) {
     for (const p of this.rats()) this.send(p.id, { t: 'ev', k, x: round2(at.x), z: round2(at.z), ...extra });
+    this.watch?.({ t: 'ev', k, x: round2(at.x), z: round2(at.z), ...extra });
   }
 
   lobby() {
@@ -234,6 +239,7 @@ export class Game {
         friends: p.role === 'rat' ? friends : null, power: p.power ?? null, twist: this.twist,
       });
     }
+    this.watch?.({ t: 'round', role: 'watch', cage: this.cage, loot: this.items.map((i) => i.kind), rats: rats.length, night: this.night, map: this.map.id, mode: this.mode, friends, twist: this.twist });
   }
 
   /** A bot rat walks here on the server; people walk on their own screens. */
@@ -489,7 +495,7 @@ export class Game {
     g.stun -= dt;
     g.cooldown -= dt;
     g.swing -= dt;
-    if ((!g.pid || this.players.get(g.pid).awayUntil) && g.stun <= 0) {
+    if ((!g.pid || this.players.get(g.pid).awayUntil) && g.stun <= 0 && !this.line?.step(dt)) {
       const places = [...this.items.filter((i) => i.state === 'free'), ...(rats.some((r) => r.state === 'caged') ? [this.cage] : [])];
       const level = BOT[this.options.level];
       const eyes = this.twist === 'blackout' ? { ...level, sight: level.sight * 0.6 } : level;
@@ -671,22 +677,26 @@ export class Game {
       fz: this.freeze > 0 ? round2(this.freeze) : 0,
       b: this.butter.map((b) => [round2(b.x), round2(b.z)]),
       m: this.rules.view?.(this) ?? null,
+      ...(this.line && { cl: this.line.view() }),
     };
     const row = (r, mask) => [r.eid, round2(r.x), round2(r.z), round2(r.yaw), r.flags & mask];
     const forRats = { ...base, r: rats.map((r) => row(r, 1023)), c: this.crumbs.map((c) => [round2(c.x), round2(c.z)]) };
     const forGus = { ...base, m: this.rules.view?.(this, true) ?? null, wh: Math.max(0, Math.ceil(this.whistleIn)), r: rats.filter((r) => !(r.flags & (F.GHOST | F.HIDDEN))).map((r) => row(r, PUBLIC_FLAGS)), c: [] };
     for (const p of this.players.values()) this.send(p.id, p.role === 'gus' ? forGus : forRats);
+    this.watch?.(forRats);
   }
 
   /** champion: the one rat that won (King Rat). team: the family that won (Rival Families). */
   end(winner, why, champion = null, team = null) {
     this.phase = 'end';
+    this.line?.over(winner, why);
     const won = (p) => (p.role === 'gus') === (winner === 'gus') && (!champion || p === champion) && (team === null || p.team === team);
     for (const p of this.players.values()) {
       if (won(p)) this.scores.set(p.id, (this.scores.get(p.id) ?? 0) + 1);
     }
     const stats = this.everyone().filter((p) => p.role).map((p) => ({ name: p.name, role: p.role, team: p.team ?? null, held: Math.floor(p.held ?? 0), won: won(p), ...p.stats }));
     for (const p of this.players.values()) this.send(p.id, { t: 'end', winner, why, mode: this.mode, won: won(p), champion: champion?.name ?? null, team, left: Math.max(0, Math.ceil(this.left)), stats });
+    this.watch?.({ t: 'end', winner, why, mode: this.mode, left: Math.max(0, Math.ceil(this.left)) });
     this.lobby();
   }
 }

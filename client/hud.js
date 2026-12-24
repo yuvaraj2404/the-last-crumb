@@ -96,6 +96,7 @@ export function createHud(icons) {
       document.body.classList.toggle('as-rat', round.role === 'rat');
       document.body.classList.toggle('as-gus', round.role === 'gus');
       this.power(round.power);
+      if ($('#say')) this.say('');
       this.alert('');
     },
     card(title, text, note) {
@@ -182,6 +183,14 @@ export function createHud(icons) {
       box.append(p);
       while (box.children.length > 3) box.firstChild.remove();
       setTimeout(() => p.remove(), 3600);
+    },
+    /** What Gus says into the telephone, for everybody who is near him. */
+    say(text) {
+      let p = $('#say');
+      if (!p) $('#hud').append((p = el('p'))), (p.id = 'say');
+      p.textContent = text ? `“${text}”` : '';
+      clearTimeout(this.saying);
+      if (text) this.saying = setTimeout(() => this.say(''), 2200 + text.length * 55);
     },
     alert(text, danger, ms = 1600) {
       clearTimeout(alertTimer);

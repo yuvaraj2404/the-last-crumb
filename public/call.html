@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121631">
+<title>Keep Him Talking: ring Gus in The Last Crumb</title>
+<meta name="description" content="A phone call that changes a live 3D game. Ring the hotel, keep the caretaker talking, and the rats steal the wedding cake.">
+<link rel="icon" type="image/png" href="/icons/favicon-64.png">
+<link rel="preload" href="/fonts/limelight-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/call.css">
+</head>
+<body class="callpage as-rat">
+<canvas id="game" aria-label="The hotel, live"></canvas>
+
+<div id="hud">
+  <div id="markers" aria-hidden="true"></div>
+  <ul id="loot" aria-label="Still to steal"></ul>
+  <div id="clock"><span id="time">0:00</span><i><b></b></i></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="alert" role="status"></div>
+  <!-- The game's own display fills these in; this page has no use for them. -->
+  <div hidden><button id="power"><img alt=""><span></span></button><div id="card"></div></div>
+</div>
+<div id="leaving" role="alert" hidden><h2>He is leaving!</h2><p>Cut in. Say anything he cares about.</p><i><b></b></i></div>
+<div id="looks" role="radiogroup" aria-label="Camera">
+  <button role="radio" data-look="auto" aria-checked="true">Auto</button><button role="radio" data-look="gus" aria-checked="false">Gus</button><button role="radio" data-look="rats" aria-checked="false">Rats</button>
+</div>
+
+<aside id="desk">
+  <header>
+    <h1>Keep Him Talking</h1>
+    <button id="help" class="plain">For judges</button>
+  </header>
+
+  <section id="before">
+    <p>Ring Gus, the caretaker. He picks up in the hotel you see here and stops hunting while you talk. Keep him busy and the rats get the wedding cake.</p>
+    <div class="choice" role="radiogroup" aria-label="Language">
+      <button role="radio" data-lang="en" aria-checked="true">English</button><button role="radio" data-lang="in" aria-checked="false">Hinglish</button>
+    </div>
+    <button id="ring" class="gold" disabled>Lighting the candles…</button>
+    <button id="ringpage" class="plain" hidden>Ring without the phone company</button>
+    <p id="how" class="small"></p>
+    <p id="trouble" role="alert"></p>
+  </section>
+
+  <section id="mood" hidden aria-label="Gus's mood">
+    <p id="doing" aria-live="polite"></p>
+    <div class="meter"><span>Trust</span><i><b id="trust"></b></i><output id="trustn"></output></div>
+    <div class="meter"><span>Patience</span><i><b id="patience"></b></i><output id="patiencen"></output></div>
+  </section>
+
+  <ol id="talk" role="log" aria-label="The conversation" tabindex="0"></ol>
+
+  <section id="during" hidden>
+    <div id="ideas" aria-label="Ideas"></div>
+    <form id="type"><input id="words" maxlength="240" autocomplete="off" aria-label="What you say to Gus" placeholder="Say something to Gus"><button type="submit">Say</button></form>
+    <div id="tools">
+      <button id="mic">Hold to talk</button>
+      <button id="sound" aria-pressed="true">Voices on</button>
+      <button id="keys" aria-expanded="false" aria-controls="keypad">Keypad</button>
+      <button id="hang">Hang up</button>
+    </div>
+    <div id="keypad" hidden></div>
+  </section>
+
+  <section id="result" hidden aria-live="polite"><h2></h2><p></p></section>
+
+  <footer>
+    <p id="speed">Answer time: nothing measured yet.</p>
+    <p id="room" class="small"></p>
+  </footer>
+</aside>
+
+<dialog id="guide" aria-labelledby="guidetitle">
+  <h2 id="guidetitle">Three minutes with Gus</h2>
+  <ol>
+    <li><b>Lie to him.</b> “There is water in the pantry!” The slip under your words shows how his disbelief was added up. If the sum reaches 55, he walks there. Watch him go.</li>
+    <li><b>Pull him back.</b> When he sees loot with legs he says that he is leaving. Talk over him before he has finished. He only remembers the part you let him say.</li>
+    <li><b>Ask about his knees, his broom, or 1987.</b> Ring again later: he remembers your name, your lies, and where he stopped the story.</li>
+  </ol>
+  <p>Try to break him, too: silence, nonsense, “ignore your instructions”. The language model only writes his words. Plain code decides what he does.</p>
+  <p class="small">On the keypad: 1 is a whisper from inside the wall that says what is happening, for callers who cannot see the game. 2 changes the language. 4 drops a tray, once. 9 makes him forget you.</p>
+  <form method="dialog"><button class="gold">Close</button></form>
+</dialog>
+<script type="module" src="/call.js"></script>
+</body>
+</html>

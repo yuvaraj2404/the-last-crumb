@@ -9,6 +9,7 @@ import { createWorld, shine, blank } from './world.js';
 import { Rat, Gus, buildCage, buildHat, buildHandBroom, fur } from './chars.js';
 import { buildLoot, buildCrumb } from './loot.js';
 import { A, freeCopies, prepare } from './assets.js';
+import { buildTelephone } from './telephone.js';
 import { createDebris } from './debris.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { createEffects, LENS } from './effects.js';
@@ -97,6 +98,8 @@ export async function createView(canvas, phone, play, portraits) {
   crown.scale.setScalar(1.6);
   crown.visible = false;
   scene.add(crown);
+
+  let telephone = null; // only built where somebody may ring
 
   const ringGeo = new THREE.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd272, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
@@ -304,7 +307,7 @@ export async function createView(canvas, phone, play, portraits) {
       gus.group.position.set(g.x, y, g.z);
       gus.group.rotation.order = 'YXZ';
       gus.group.rotation.y = g.yaw;
-      return gus.update(dt, gus.speed, g.stun > 0, g.swing);
+      return gus.update(dt, gus.speed, g.stun > 0, g.swing, g.phone);
     },
 
     /** Lets the characters nearest to the camera knock loose things about. */
@@ -348,6 +351,19 @@ export async function createView(canvas, phone, play, portraits) {
       if (!at) return;
       crown.position.set(at[0], 0.45 + Math.sin(clock * 2.4) * 0.08, at[1]);
       crown.rotation.y = clock * 1.3;
+    },
+
+    /** at = [x, z] of the telephone table, or nothing where there is none. state = what Gus does with it (src/call/body.js). */
+    telephone(at, state) {
+      if (!at) return void (telephone && (telephone.visible = false));
+      if (!telephone) scene.add((telephone = buildTelephone()));
+      telephone.visible = true;
+      telephone.position.set(at[0], 0, at[1]);
+      const { phone, receiver, rest } = telephone.userData, t = performance.now() / 1000, ringing = state === 'ring' && t % 3 < 1.4;
+      receiver.visible = state === 'idle' || state === 'ring';
+      phone.rotation.z = ringing ? Math.sin(t * 70) * 0.05 : 0;
+      receiver.position.y = rest + (ringing ? Math.abs(Math.sin(t * 45)) * 0.05 : 0);
+      receiver.rotation.z = Math.PI / 2 + (ringing ? Math.sin(t * 60) * 0.06 : 0);
     },
 
     ground(list, butter) {
