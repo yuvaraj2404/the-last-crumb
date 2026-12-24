@@ -3,6 +3,10 @@ import { LOOT, F } from '../shared/config.js';
 import { $ } from '../client/hud.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// The walking keys sit in the same place on every keyboard but do not carry the same letters everywhere.
+let letters = null;
+navigator.keyboard?.getLayoutMap?.().then((map) => (letters = map), () => {});
+const letter = (code) => (letters?.get(code) ?? code.slice(3)).toUpperCase();
 
 /** Returns step(play), to be called for every new picture of the round. */
 export function createCoach(touch) {
@@ -17,9 +21,9 @@ export function createCoach(touch) {
   };
   const key = (k) => `<kbd>${k}</kbd>`;
   const LINES = [
-    () => (touch ? 'Left thumb walks. Right thumb looks around.' : `Walk with ${key('W')}${key('A')}${key('S')}${key('D')} and look with the mouse.`),
+    () => (touch ? 'Left thumb walks. Right thumb looks around.' : `Walk with ${['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((c) => key(letter(c))).join('')} and look with the mouse.`),
     () => 'Follow the sign to the nearest thing on your list.',
-    () => (touch ? 'Tap <b>GRAB</b>.' : `Press ${key('E')} to grab it.`),
+    () => (touch ? 'Tap <b>GRAB</b>.' : `Press ${key(letter('KeyE'))} to grab it.`),
     () => 'Drag it to a rat hole. The sign says <b>Home</b>.',
     () => 'Gus is awake now! <b>Walk</b> like the other rats and he will not notice you.',
     () => (touch ? 'Hold <b>RUN</b> to run away from him.' : `Hold ${key('Shift')} to run away from him.`),

@@ -120,7 +120,8 @@ export function createHud(icons) {
         once('loot' + i, `${state}${carriers}`, () => {
           const li = loot.children[i];
           li.className = state === 2 ? 'home' : state === 0 ? 'locked' : carriers ? 'moving' : '';
-          li.querySelector('small').textContent = state === 2 ? (round.mode === 'feast' ? 'More is coming' : 'Home') : state === 0 ? 'Comes last' : carriers ? `${carriers} of ${need} pulling` : (round.mode === 'feast' ? `Worth ${worth}. ` : '') + (need > 1 ? `Needs ${need} rats` : 'One rat');
+          li.querySelector('small').textContent = state === 2 ? (round.mode === 'feast' ? 'More is coming' : 'Home') : state === 0 ? 'Comes last' : round.card && round.rats === 1 ? (carriers ? 'Take it home' : round.mode === 'feast' ? `Worth ${worth}` : 'Find it') // the campaign, alone
+            : carriers ? `${carriers} of ${need} pulling` : (round.mode === 'feast' ? `Worth ${worth}. ` : '') + (need > 1 ? `Needs ${need} rats` : 'One rat');
         });
       });
     },
@@ -215,6 +216,7 @@ export function createHud(icons) {
         }
         d.classList.toggle('edge', off);
         d.classList.toggle('rival', !!m.rival);
+        d.classList.toggle('says', !!m.says);
         const span = d.lastChild;
         if (span.textContent !== m.text) span.textContent = m.text;
         const x = ((v.x + 1) / 2) * w;

@@ -11,6 +11,7 @@ import { createHud, makeIcons, $ } from '../client/hud.js';
 import { createPlay } from '../client/play.js';
 import { createAudio } from './audio.js';
 import { createCoach } from './coach.js';
+import { createGus } from './gus.js';
 import { fetchAhead } from './pack.js';
 import { site } from './site.js';
 import { startNight } from './solo.js';
@@ -64,10 +65,15 @@ try {
   throw e;
 }
 
+let run = null, night = null, coach = null, gus = null, seen = null, tookSecond = false, freed = false;
 const input = createInput({ onAction: () => play.act(), onSqueak: () => play.squeak(), onPower: () => play.usePower(), touch: phone });
 input.sense = save.sense;
 play = createPlay({
   map, phone, input, audio, view, hud, show, lag: 75,
+  extra(now) {
+    const says = gus?.line(run?.game);
+    return says ? [{ id: 'gus', x: now.gus.x, y: 2.7, z: now.gus.z, text: says, says: true, edge: true }] : [];
+  },
   loading(text) {
     $('#loading').hidden = !text;
     $('#loading span').textContent = text;
@@ -76,7 +82,6 @@ play = createPlay({
 
 // ---------- screens ----------
 
-let run = null, night = null, coach = null, seen = null, tookSecond = false, freed = false;
 const SCREENS = ['home', 'nights', 'wardrobe', 'end'];
 
 function show(name) {
@@ -171,6 +176,8 @@ async function go(n, power = null) {
   const ease = Math.min(0.6, Math.max(0, (save.lost[n.id] ?? 0) - 1) * 0.2);
   coach = n.first && !earned(n)[0] ? createCoach(phone) : null;
   $('#coach').hidden = true;
+  gus = createGus(audio);
+  audio.loadVoice();
   seen = null;
   lives(3 + (n.cousins ? 1 : 0));
   run = startNight(n, { name: 'You', hat: save.hat, ease, power }, onMessage, onLast);
@@ -190,6 +197,7 @@ function lives(n) {
 function onMessage(m) {
   if (m.t === 'ev' && m.k === 'caught' && m.left !== null) lives(m.left);
   if (m.t === 's') seen = m;
+  if (run) gus.hear(m, run.game);
   if (play.onMessage(m)) {
     if (m.t === 's') coach?.(play);
     return;
@@ -310,8 +318,10 @@ function reward(id, wanted, text, placement, give) {
   b.innerHTML = `${FILM}<span>${text}<small>Watch an ad</small></span>`;
   b.onclick = async () => {
     b.disabled = true;
-    if (await site.rewarded(placement, during)) return give();
-    b.querySelector('small').textContent = 'No ad right now';
+    const got = await site.rewarded(placement, during);
+    if (got === true) return give();
+    b.disabled = got !== 'early';
+    b.querySelector('small').textContent = got ? 'Watch it to the end' : 'No ad right now';
   };
 }
 
@@ -439,4 +449,7 @@ $('#boot').remove();
 document.body.classList.remove('booting');
 drawHome();
 site.say('game_ready');
-if (new URLSearchParams(location.search).has('debug')) window.game = { play, input, view, save, site, go, NIGHTS, get run() { return run; }, get night() { return night; } };
+if (new URLSearchParams(location.search).has('debug')) {
+  const { steerRat } = await import('../src/ratbot.js');
+  window.game = { play, input, view, save, site, go, audio, NIGHTS, ENDLESS, steerRat, get run() { return run; }, get night() { return night; }, get gus() { return gus; } };
+}

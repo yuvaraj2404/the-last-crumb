@@ -67,6 +67,7 @@ button.ad small { display: block; font-size: 13px; font-weight: 400; opacity: .8
 #lives { position: absolute; top: var(--safe-t); left: var(--safe-l); display: flex; gap: 4px; height: 26px; }
 #lives svg { width: 26px; height: 26px; fill: var(--cream); filter: drop-shadow(0 1px 3px rgb(10 12 30 / .8)); }
 #hud #loot { top: calc(var(--safe-t) + 36px); }
+#markers .says { padding: 8px 12px 5px; border-radius: 12px; background: var(--cream); color: var(--night); font-size: 16px; text-shadow: none; }
 #coach { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 78px); translate: -50%; width: max-content; max-width: min(560px, 88vw); padding: 13px 20px 10px; border-radius: 16px; background: rgb(18 22 49 / .86); border: 2px solid var(--gold); font-size: 20px; line-height: 1.35; text-align: center; text-shadow: none; }
 #coach kbd { margin: 0 2px; }
 #coach b { color: var(--gold-hi); }

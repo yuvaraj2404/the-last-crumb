@@ -262,7 +262,7 @@ export async function createView(canvas, phone, play, portraits) {
       hand.visible = info?.role === 'gus';
       shine.uWax.value = info?.twist === 'wax' ? 1 : 0;
       trauma = 0;
-      opening = info && !calm ? 0 : 1;
+      opening = info && !calm && !(info.card && !info.loot.includes('cake')) ? 0 : 1; // no sweep past a cake that is not there
       showCrumbs(0);
       showPuddles(0);
       crown.visible = false;

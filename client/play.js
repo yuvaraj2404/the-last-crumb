@@ -13,9 +13,10 @@ const mixAngle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) *
 
 /**
  * loading(text) covers the screen while a map is fetched; an empty text uncovers it. show(name) switches between the page's screens.
+ * extra(now) adds signs of the page's own to the ones floating in the world.
  * lag = how far in the past others are drawn at best, ms: it hides the bumps of a network, and can be shorter without one.
  */
-export function createPlay({ map, phone, input, audio, view, hud, show, loading, lag = 110 }) {
+export function createPlay({ map, phone, input, audio, view, hud, show, loading, extra = () => [], lag = 110 }) {
   let net = null, round = null, screen = 'home', stopped = false;
   const me = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, e: 0, stamina: 1, tired: false, power: null, zoom: 0, snap: true, fixed: 0, ox: 0, oz: 0, held: false };
   let snaps = [], offset = null, delay = lag + 10, lastSnap = 0, gap = 60; // delay = how far in the past others are drawn, ms
@@ -334,7 +335,7 @@ export function createPlay({ map, phone, input, audio, view, hud, show, loading,
       const f = round.friends[r.eid];
       if (f && r.eid !== round.eid && !(r.flags & F.HIDDEN)) list.push({ id: 'f' + r.eid, x: r.x, y: 0.62, z: r.z, text: f.name, rival: round.team !== null && f.team !== round.team });
     }
-    return list;
+    return [...list, ...extra(now)];
   }
 
   // Ordinary rats keep the hotel alive behind the menus.

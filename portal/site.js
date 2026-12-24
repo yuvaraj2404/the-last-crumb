@@ -20,7 +20,7 @@ function ad(kind, placement, shown) {
       clearTimeout(timer);
       ads.off(event, hear);
       if (opened) shown(false);
-      done(kind === 'rewarded' ? paid : opened);
+      done(kind !== 'rewarded' ? opened : paid || (opened ? 'early' : false)); // early = closed before the reward
     };
     const hear = (state) => {
       if (state === 'opened') (opened = true), clearTimeout(timer), shown(true);

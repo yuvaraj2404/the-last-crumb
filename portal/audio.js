@@ -1,5 +1,6 @@
 // Music and effects from files (tools/sound/make.py), with the same controls as client/audio.js.
 import SHEET from './sound/sound.json';
+import LINES from './sound/gus.json';
 
 const LOUD = { sneak: 0.5, chase: 0.55, cake: 0.55, lobby: 0.45 };
 const fetched = (name) => fetch(`sound/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${name}: ${r.status}`))));
@@ -8,7 +9,7 @@ const TAKES = {};
 for (const name in SHEET.effects) (TAKES[name.replace(/\d$/, '')] ??= []).push(SHEET.effects[name]);
 
 export function createAudio() {
-  let ctx = null, master, music, effects = null, muted = false, mode = 'off', playing = null;
+  let ctx = null, master, music, effects = null, voice = null, muted = false, mode = 'off', playing = null;
   const ear = { x: 0, z: 0, yaw: 0 }, quiet = new Set(), tracks = {};
   // Decoding needs no permission, so everything is ready when the first tap allows sound.
   const decoder = new OfflineAudioContext(2, 1, 44100), decode = async (name) => decoder.decodeAudioData(await fetched(name));
@@ -40,9 +41,29 @@ export function createAudio() {
     };
   }
 
+  /** Plays a piece of a sheet. reach = metres at which a sound at (x, z) is half as loud. */
+  function sound(sheet, [at, secs], x, z, reach, rate) {
+    if (!ctx || !sheet || muted || ctx.state !== 'running') return;
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = sheet;
+    s.playbackRate.value = rate;
+    if (x == null) s.connect(g).connect(master);
+    else {
+      const dx = x - ear.x, dz = z - ear.z, d = Math.hypot(dx, dz);
+      if (d > 25) return;
+      g.gain.value = 1 / (1 + (d / reach) ** 2);
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = d < 0.3 ? 0 : ((-dx * Math.cos(ear.yaw) + dz * Math.sin(ear.yaw)) / d) * 0.8;
+      s.connect(g).connect(pan).connect(master);
+    }
+    s.start(0, at, secs);
+  }
+
   return {
     /** The effects belong to the first download, the music follows when it is needed. */
     load: () => decode('effects').then((b) => void (effects = b)),
+    /** Gus finds his voice a little later. */
+    loadVoice: () => (voice ? null : decode('gus').then((b) => void (voice = b), () => {})),
     /** Browsers allow sound only from inside a tap or a key press. */
     unlock() {
       if (!ctx) {
@@ -69,21 +90,10 @@ export function createAudio() {
     listener: (x, z, yaw) => Object.assign(ear, { x, z, yaw }),
     play(name, x, z) {
       const takes = TAKES[name];
-      if (!ctx || !effects || !takes || muted || ctx.state !== 'running') return;
-      const s = ctx.createBufferSource(), g = ctx.createGain(), [at, secs] = takes[Math.floor(Math.random() * takes.length)];
-      s.buffer = effects;
-      s.playbackRate.value = name === 'step' || name === 'squeak' ? 0.94 + Math.random() * 0.12 : 1;
-      if (x == null) s.connect(g).connect(master);
-      else {
-        const dx = x - ear.x, dz = z - ear.z, d = Math.hypot(dx, dz);
-        if (d > 25) return;
-        g.gain.value = 1 / (1 + (d / 4) ** 2);
-        const pan = ctx.createStereoPanner();
-        pan.pan.value = d < 0.3 ? 0 : ((-dx * Math.cos(ear.yaw) + dz * Math.sin(ear.yaw)) / d) * 0.8;
-        s.connect(g).connect(pan).connect(master);
-      }
-      s.start(0, at, secs);
+      if (takes) sound(effects, takes[Math.floor(Math.random() * takes.length)], x, z, 4, name === 'step' || name === 'squeak' ? 0.94 + Math.random() * 0.12 : 1);
     },
+    /** A line of Gus (portal/gus.js). His voice carries farther than paws do. */
+    say: (line, x, z) => sound(voice, LINES[line], x, z, 7, 1),
     music(name) {
       if (name === mode) return;
       mode = name;
