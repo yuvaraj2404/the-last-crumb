@@ -10,6 +10,8 @@ Short 2D explainers and launch films, built in code with [Remotion](https://www.
 
 **[Watch the film](https://cdn.jsdelivr.net/gh/yuvaraj2404/the-last-crumb@explainers/film/eggs.mp4)** (67 seconds, 1080p, with voice and captions)
 
+The same film exists [upright for phones](https://cdn.jsdelivr.net/gh/yuvaraj2404/the-last-crumb@explainers/film/eggs-upright.mp4). It is not cropped: the same scenes are placed again for the tall frame.
+
 In March 2025 the average price of a dozen eggs in the US was $6.23, twice as much as a year before. Production was down by 8.3 percent, which is one egg in every dozen. The film explains inelastic demand with twelve shoppers, eleven eggs and a slice of toast, and then rolls an egg along the real price curve.
 
 - Prices: average price of a dozen Grade A large eggs, Bureau of Labor Statistics, [series APU0000708111](https://fred.stlouisfed.org/series/APU0000708111) on FRED. All 71 months are in `src/eggs/data.ts`. No figure was published for October 2025, so the line is dotted there
@@ -36,7 +38,7 @@ Tuppence is an invented app that sends polite invoice reminders. The film shows 
 
 ## Also here: why an F1 car could drive upside down
 
-**[Watch the film](https://cdn.jsdelivr.net/gh/yuvaraj2404/the-last-crumb@explainers/film/f1-upside-down.mp4)** (58 seconds). Downforce explained with air flow, pressure and the square law. Also drawn entirely in code, with an earlier set of tools that is not in this folder.
+**[Watch the film](https://cdn.jsdelivr.net/gh/yuvaraj2404/the-last-crumb@explainers/film/f1-upside-down.mp4)** (58 seconds). There is also a [28-second upright version](https://cdn.jsdelivr.net/gh/yuvaraj2404/the-last-crumb@explainers/film/f1-upright.mp4). Downforce explained with air flow, pressure and the square law. Also drawn entirely in code, with an earlier set of tools that is not in this folder.
 
 ## How it is put together
 
