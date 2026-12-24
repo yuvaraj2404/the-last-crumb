@@ -1,0 +1,24 @@
+{
+  "name": "velvet-explainers",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Short 2D explainers, built in code with Remotion",
+  "scripts": {
+    "dev": "remotion studio src/index.ts",
+    "check": "tsc --noEmit",
+    "render": "remotion render src/index.ts GlassWalls out/glass-walls.mp4",
+    "stills": "node tools/stills.mjs GlassWalls stills 2.4,15,22.7,33,44.2,49.6"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@remotion/bundler": "^4.0.551",
+    "@remotion/cli": "^4.0.551",
+    "@remotion/renderer": "^4.0.551",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.551",
+    "typescript": "^5.9.3"
+  }
+}
