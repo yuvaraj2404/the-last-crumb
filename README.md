@@ -4,11 +4,23 @@ Short 2D explainers and launch films, built in code with [Remotion](https://www.
 
 **[Watch the 40-second showreel](https://cdn.jsdelivr.net/gh/yuvaraj2404/the-last-crumb@explainers/film/showreel.mp4)**
 
+## Why one missing egg doubled the price
+
+[![Why one missing egg doubled the price](film/eggs.jpg)](https://cdn.jsdelivr.net/gh/yuvaraj2404/the-last-crumb@explainers/film/eggs.mp4)
+
+**[Watch the film](https://cdn.jsdelivr.net/gh/yuvaraj2404/the-last-crumb@explainers/film/eggs.mp4)** (67 seconds, 1080p, with voice and captions)
+
+In March 2025 the average price of a dozen eggs in the US was $6.23, twice as much as a year before. Production was down by 8.3 percent, which is one egg in every dozen. The film explains inelastic demand with twelve shoppers, eleven eggs and a slice of toast, and then rolls an egg along the real price curve.
+
+- Prices: average price of a dozen Grade A large eggs, Bureau of Labor Statistics, [series APU0000708111](https://fred.stlouisfed.org/series/APU0000708111) on FRED. All 71 months are in `src/eggs/data.ts`. No figure was published for October 2025, so the line is dotted there
+- Production: USDA Economic Research Service, [Livestock, Dairy, and Poultry Outlook, May 2025](https://esmis.nal.usda.gov/sites/default/release-files/g445cd121/rv044q92s/ww72d829c/LDP-M-371.pdf)
+- The twelve shoppers are a simplified model, not data
+
+## Why do robots drive into glass walls?
+
 [![Why do robots drive into glass walls?](film/poster.jpg)](https://cdn.jsdelivr.net/gh/yuvaraj2404/the-last-crumb@explainers/film/glass-walls.mp4)
 
 **[Watch the film](https://cdn.jsdelivr.net/gh/yuvaraj2404/the-last-crumb@explainers/film/glass-walls.mp4)** (54 seconds, 1080p, with voice and captions)
-
-## Why do robots drive into glass walls?
 
 A floor robot measures distance with lidar: it times the echo of a laser pulse. Clear glass lets the pulse through, so the echo comes from the wall behind it, and the robot's map shows open floor. The film ends with what a technician does about it: check the map, keep the gap, test on site.
 
@@ -38,6 +50,7 @@ Tuppence is an invented app that sends polite invoice reminders. The film shows 
 | `src/parts/` | Reusable pieces: the robot from the side and from above, labels, captions |
 | `src/film/` | The scenes of the glass wall film |
 | `src/launch/` | The launch film: its look, its small parts and its scenes |
+| `src/eggs/` | The egg film: `data.ts` holds the prices, `look.tsx` the drawings, `Eggs.tsx` the scenes |
 
 Two details worth a look:
 
@@ -51,11 +64,12 @@ npm install
 npm run dev            # preview in the browser
 npm run render         # writes out/glass-walls.mp4
 npm run render:launch  # writes out/tuppence.mp4
+npm run render:eggs    # writes out/eggs.mp4
 ```
 
 ## Sources and licences
 
-- Fonts: Manrope, Bricolage Grotesque and Inter, SIL Open Font License 1.1
+- Fonts: Manrope, Bricolage Grotesque, Inter and Barlow, SIL Open Font License 1.1
 - Voice: computer-generated with Kokoro-82M, Apache 2.0
 - Music and effects: written for this film. Soundfont FluidR3 GM (MIT), interface sounds by Kenney (CC0)
 - The showreel also shows a reel cut from free Pexels clips, and my browser game The Last Crumb
