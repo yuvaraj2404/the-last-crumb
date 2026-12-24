@@ -66,11 +66,11 @@ export function createEffects(scene, phone) {
   const beamColor = { value: new THREE.Color() }, night = new THREE.Color(0.35, 0.5, 1).multiplyScalar(0.014), dawn = new THREE.Color(1, 0.62, 0.3).multiplyScalar(0.17);
   const shafts = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
     uniforms: { uColor: beamColor }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: 'varying vec2 vUv; varying float vNear; void main() { vUv = uv; vec4 v = modelViewMatrix * vec4(position, 1.0); vNear = length(v.xyz); gl_Position = projectionMatrix * v; }',
-    fragmentShader: `uniform vec3 uColor; varying vec2 vUv; varying float vNear;
+    vertexShader: 'varying vec2 vUv; varying vec3 vAt; void main() { vUv = uv; vec4 v = modelViewMatrix * vec4(position, 1.0); vAt = v.xyz; gl_Position = projectionMatrix * v; }',
+    fragmentShader: `uniform vec3 uColor; varying vec2 vUv; varying vec3 vAt;
       void main() {
         float edge = smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.7, vUv.y), bars = 0.75 + 0.25 * smoothstep(0.02, 0.07, abs(fract(vUv.y * 3.0) - 0.5));
-        gl_FragColor = vec4(uColor * edge * bars * pow(max(0.0, 1.0 - vUv.x), 1.4) * smoothstep(0.02, 0.12, vUv.x) * smoothstep(0.2, 1.4, vNear), 1.0);
+        gl_FragColor = vec4(uColor * edge * bars * pow(max(0.0, 1.0 - vUv.x), 1.4) * smoothstep(0.02, 0.12, vUv.x) * smoothstep(0.2, 1.4, length(vAt)), 1.0);
       }`,
   }));
   shafts.frustumCulled = false;
@@ -193,7 +193,8 @@ export function createEffects(scene, phone) {
         p.v.multiplyScalar(Math.exp(-2.6 * dt));
         p.s.position.addScaledVector(p.v, dt);
         p.s.scale.setScalar(p.size * (0.45 + 1.1 * Math.sqrt(t)));
-        p.s.material.opacity = p.strong * Math.min(1, t * 8) * (1 - t) ** 1.5;
+        // Thins out right in front of your eyes instead of filling the screen
+        p.s.material.opacity = p.strong * Math.min(1, t * 8) * (1 - t) ** 1.5 * Math.min(1, p.s.position.distanceTo(camera.position) / (p.size * 1.8));
       }
     },
   };

@@ -20,6 +20,11 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 	color = max(vec3(0.0), mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, 1.1));
 	${LOOK}`);
 
+// A lamp in polished brass can make one pixel thousands of times too bright. The glow and the floor mirror then spread it over the whole picture as a white flash.
+const LIT = 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );';
+if (!THREE.ShaderChunk.opaque_fragment.includes(LIT)) throw new Error('three.js changed how colours are written');
+THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment.replace(LIT, 'gl_FragColor = vec4( min( max( vec3( 0.0 ), outgoingLight ), vec3( 12.0 ) ), diffuseColor.a );');
+
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
