@@ -168,7 +168,7 @@ export class Game {
     this.bots.clear();
     this.map = arena(this.options.map);
     this.mode = this.options.mode;
-    this.rules = RULES[this.mode];
+    this.rules = { ...RULES[this.mode], ...this.options.rules }; // a night of the one-player campaign brings its own (portal/nights.js)
     this.tally = this.crown = null;
     const people = [...this.players.values()];
     this.phase = 'play';
@@ -184,7 +184,8 @@ export class Game {
     this.nextCrumb = 0;
     this.freeze = 0; // counts down from warn + hold
     this.whistleIn = INTRO + 6;
-    if (this.rounds++) this.twist = pick(Object.keys(TWISTS).filter((t) => t !== this.twist));
+    if (this.options.twist !== undefined) this.twist = this.options.twist;
+    else if (this.rounds++) this.twist = pick(Object.keys(TWISTS).filter((t) => t !== this.twist));
     this.eids = shuffle(Array.from({ length: 200 }, (_, i) => i + 1));
 
     // The Gus role goes to whoever has had it least; small groups get the bot.
