@@ -1,7 +1,7 @@
-@font-face { font-family: Limelight; src: url(/fonts/limelight-latin-400-normal.woff2) format('woff2'); font-display: swap; }
-@font-face { font-family: Josefin; font-weight: 400; src: url(/fonts/josefin-sans-latin-400-normal.woff2) format('woff2'); font-display: swap; }
-@font-face { font-family: Josefin; font-weight: 600; src: url(/fonts/josefin-sans-latin-600-normal.woff2) format('woff2'); font-display: swap; }
-@font-face { font-family: Josefin; font-weight: 700; src: url(/fonts/josefin-sans-latin-700-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Limelight; src: url(fonts/limelight-latin-400-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Josefin; font-weight: 400; src: url(fonts/josefin-sans-latin-400-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Josefin; font-weight: 600; src: url(fonts/josefin-sans-latin-600-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Josefin; font-weight: 700; src: url(fonts/josefin-sans-latin-700-normal.woff2) format('woff2'); font-display: swap; }
 
 :root {
   --night: #121631; --night-2: #1d2450; --gold: #f5b335; --gold-hi: #ffd272; --cream: #fff3dc; --wine: #8c2440; --mint: #9be3b0; --red: #ff6b5e;

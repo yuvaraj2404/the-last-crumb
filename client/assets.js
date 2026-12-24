@@ -50,7 +50,7 @@ async function fetchAll(files, onProgress, phone) {
   };
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   await Promise.all(Object.entries(files).map(async ([key, file]) => {
-    const url = `/models/${phone && file.endsWith('.glb') ? 'phone/' : ''}${file}`;
+    const url = `models/${phone && file.endsWith('.glb') ? 'phone/' : ''}${file}`;
     let r;
     for (let tries = 0; !r?.ok; tries++) { // weak signal, or an update still reaching this part of the world
       if (tries) await new Promise((go) => setTimeout(go, tries * 1500));
