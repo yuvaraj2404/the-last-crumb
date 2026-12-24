@@ -31,7 +31,7 @@ export function startNight(night, { name, hat, ease = 0, power = null }, onMessa
   const step = (now) => {
     if (closed) return;
     frame = requestAnimationFrame(step);
-    const dt = Math.min(0.2, (now - last) / 1000);
+    const dt = Math.min(0.1, (now - last) / 1000); // as in client/play.js: a slow device slows down everybody alike
     last = now;
     if (!running) return void (spare = 0);
     for (spare += dt; spare >= TICK && running && !closed; spare -= TICK) game.tick(TICK);

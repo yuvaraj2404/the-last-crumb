@@ -51,7 +51,10 @@ export function createPlay({ map, phone, input, audio, view, hud, show, loading,
         settle();
       } catch (e) {
         console.error(e);
-        if (++tries > 3) return void loading('This place could not load. Check your connection and reload.');
+        if (++tries > 3) {
+          fetching = false; // so that it can be tried again
+          return void loading('This place could not load. Check your connection and reload.');
+        }
         await new Promise((go) => setTimeout(go, tries * 2000));
       }
     }

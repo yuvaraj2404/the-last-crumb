@@ -169,7 +169,7 @@ async function go(n, power = null) {
     site.say('in_game_loading_started');
     await play.useMap(n.map);
     site.say('in_game_loading_stopped');
-    if (play.map.id !== n.map) return;
+    if (play.map.id !== n.map) return void setTimeout(() => (($('#loading').hidden = true), drawHome()), 3000); // no connection: back to the menu
   }
   audio.music('sneak');
   // Somebody who lost twice in a row meets a sleepier Gus.
@@ -206,7 +206,7 @@ function onMessage(m) {
 }
 
 const LOST = {
-  caged: ['Caged!', ['Walk beside other rats. Gus loses you in a crowd.', 'Running and dragging give you away. Wait until he looks elsewhere.', 'Hit by the broom? Mash the grab button in the cage to pick the lock.', 'A butter trap behind you makes Gus slip.']],
+  caged: ['Caged!', ['Walk beside other rats. Gus loses you in a crowd.', 'Running and dragging give you away. Wait until he looks elsewhere.', 'Swept up? Mash the grab button in the cage to pick the lock.', 'A butter trap behind you makes Gus slip.']],
   sunrise: ['Too late', ['Take the things nearest to a rat hole first.', 'Both rat holes count. Use the closer one.', 'Run while Gus is far away, walk when he is near.', 'Tunnels are the fastest way across the building.']],
   hide: ['The sun is up', ['You were in the cage at sunrise. Stay near a tunnel for the last seconds.', 'Gus hears your squeak. Move on right after it.']],
   rivals: ['The rivals win', ['You can pull loot out of their paws.', 'Take what lies near your own rat hole first.']],
@@ -239,6 +239,7 @@ function finish(m) {
     li.style.setProperty('--at', `${0.25 + i * 0.35}s`);
     return li;
   }));
+  if (got.every(Boolean)) site.say('player_got_achievement');
   got.forEach((s, i) => s && setTimeout(() => play.screen === 'end' && audio.play('star'), 300 + i * 350));
   const hat = Object.keys(NEED).find((h) => NEED[h] > before && NEED[h] <= total());
   prize(hat);
@@ -366,6 +367,7 @@ function hold(on) {
   input.enabled = !on && play.screen === 'game';
   if (on) return release();
   if (play.screen !== 'game') return;
+  document.activeElement?.blur(); // or the space bar would press the pause button again
   freed = false;
   input.capture().catch(() => {});
 }
