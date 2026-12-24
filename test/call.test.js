@@ -491,6 +491,29 @@ test('the last player leaves in the middle of a call: he says good night', async
   }
 });
 
+test('two rings at the same moment, and a caller who is gone before the desk has looked them up', async () => {
+  const h = await hotel({ desk: new Book(shelf()) });
+  try {
+    h.hang();
+    assert.equal(h.office.call, null);
+    assert.equal(h.line.state, 'idle');
+    const ring = () => {
+      const sent = [], hears = {};
+      h.office.dial({ addEventListener: (k, f) => (hears[k] = f), send: (m) => sent.push(JSON.parse(m)) }, 'line');
+      hears.message({ data: '{"type":"setup","from":"x"}' });
+      return { sent, hears };
+    };
+    const a = ring(), b = ring();
+    assert.match(b.sent[0].token, /already on the telephone/);
+    a.hears.close();
+    await h.settle();
+    assert.equal(h.office.call, null);
+    assert.equal(h.line.state, 'idle');
+  } finally {
+    h.close();
+  }
+});
+
 test('nobody can spy for a person who plays Gus', async () => {
   const seen = [], game = new Game(() => {}), office = new Office({ game, start() {} });
   for (const id of ['a', 'b', 'c']) game.join(id, id, 'top');

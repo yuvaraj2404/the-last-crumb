@@ -69,9 +69,12 @@ export class Office {
     const { game } = this.room;
     if (this.watchers.size > MOST) return this.watchers.delete(ws), ws.close(1013, 'full');
     if (game.phase === 'play') {
-      const before = this.watchers;
+      // Only the newcomer needs to hear how the night began.
+      const { send } = game, before = this.watchers;
       this.watchers = new Set([ws]);
+      game.send = () => {};
       game.sendRound();
+      Object.assign(game, { send });
       this.watchers = before;
     }
     ws.send(JSON.stringify({ t: 'hello', phase: game.phase, code: this.code, brain: this.brain?.name ?? 'script', people: game.players.size }));
@@ -94,7 +97,7 @@ export class Office {
   /** A telephone at the door: from = who rings (only ever used for the hash). Messages are Conversation Relay's. */
   dial(ws, kind) {
     this.wire();
-    let call = null, second = 0, n = 0;
+    let call = null, asked = false, gone = false, second = 0, n = 0;
     const send = (m) => {
       try {
         ws.send(JSON.stringify(m));
@@ -111,20 +114,18 @@ export class Office {
         return;
       }
       if (call) return call.message(m);
-      if (m?.type !== 'setup' || this.setting) return;
-      this.setting = true;
-      try {
-        call = await this.begin(m, kind, send);
-      } finally {
-        this.setting = false;
-      }
+      if (m?.type !== 'setup' || asked) return;
+      asked = true;
+      call = await this.begin(m, kind, send);
+      if (gone) end(); // hung up while the desk was looking in its book
     });
-    const gone = () => {
+    const end = () => {
+      gone = true;
       call?.hangUp('left');
-      if (this.call === call) this.call = null;
+      if (call && this.call === call) this.call = null;
     };
-    ws.addEventListener('close', gone);
-    ws.addEventListener('error', gone);
+    ws.addEventListener('close', end);
+    ws.addEventListener('error', end);
   }
 
   async begin(m, kind, send) {
@@ -135,13 +136,14 @@ export class Office {
       send({ type: 'end', handoffData: JSON.stringify({ why }) });
       return null;
     };
-    if (this.call && !this.call.ended) return no('busy');
+    if (this.taken || (this.call && !this.call.ended)) return no('busy');
     this.open();
     this.room.start();
     if (game.phase !== 'play') return no('closed');
     if (game.gus.pid) return no('human');
     // The number itself goes no further than this line: the desk makes a hash of it and forgets it.
-    const known = this.desk ? await this.desk.open(`${kind}:${m.from ?? 'nobody'}`, kind) : { id: null, memory: null };
+    this.taken = true;
+    const known = await Promise.resolve(this.desk ? this.desk.open(`${kind}:${m.from ?? 'nobody'}`, kind) : { id: null, memory: null }).finally(() => (this.taken = false));
     if (!known) return no('limit');
     this.call = new Call({
       send, line: game.line, brain: this.brain, book: this.desk, kind, id: known.id, memory: known.memory, lang,
