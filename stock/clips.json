@@ -1,0 +1,124 @@
+[
+ {
+  "file": "heart-gold",
+  "name": "heart-gold",
+  "lang": "en",
+  "shape": "heart",
+  "theme": "gold",
+  "color": "#8A1C2E"
+ },
+ {
+  "file": "hearts-chocolate",
+  "name": "hearts-chocolate",
+  "lang": "en",
+  "shape": "hearts",
+  "theme": "chocolate",
+  "color": "#5A2E1A"
+ },
+ {
+  "file": "heart-icing",
+  "name": "heart-icing",
+  "lang": "en",
+  "shape": "heart",
+  "theme": "icing",
+  "color": "#C2056F"
+ },
+ {
+  "file": "heart-lipstick",
+  "name": "heart-lipstick",
+  "lang": "en",
+  "shape": "heart",
+  "theme": "lipstick",
+  "color": "#8d0a24"
+ },
+ {
+  "file": "heart-thread",
+  "name": "heart-thread",
+  "lang": "en",
+  "shape": "heart",
+  "theme": "thread",
+  "color": "#B3122E"
+ },
+ {
+  "file": "hearts-resin",
+  "name": "hearts-resin",
+  "lang": "en",
+  "shape": "hearts",
+  "theme": "resin",
+  "color": "#192A3D"
+ },
+ {
+  "file": "lotus-rangoli",
+  "name": "lotus-rangoli",
+  "lang": "en",
+  "shape": "lotus",
+  "theme": "flour",
+  "color": "#8d2611"
+ },
+ {
+  "file": "kolam-diamond",
+  "name": "kolam-diamond",
+  "lang": "en",
+  "shape": "diamond",
+  "theme": "kolam",
+  "color": "#8d2611"
+ },
+ {
+  "file": "lotus-gold",
+  "name": "lotus-gold",
+  "lang": "en",
+  "shape": "lotus",
+  "theme": "gold",
+  "color": "#8A1C2E"
+ },
+ {
+  "file": "star-gold",
+  "name": "star-gold",
+  "lang": "en",
+  "shape": "star",
+  "theme": "gold",
+  "color": "#8A1C2E"
+ },
+ {
+  "file": "heart-thread-wide",
+  "name": "heart-thread-wide",
+  "lang": "en",
+  "shape": "heart",
+  "theme": "thread",
+  "color": "#B3122E",
+  "wide": 1,
+  "p": [
+   [
+    -0.1,
+    -0.3,
+    0.27
+   ],
+   [
+    0.05,
+    -0.33,
+    0.33
+   ]
+  ]
+ },
+ {
+  "file": "lotus-rangoli-wide",
+  "name": "lotus-rangoli-wide",
+  "lang": "en",
+  "shape": "lotus",
+  "theme": "flour",
+  "color": "#8d2611",
+  "wide": 1,
+  "p": [
+   [
+    -0.1,
+    -0.3,
+    0.27
+   ],
+   [
+    0.05,
+    -0.33,
+    0.33
+   ]
+  ]
+ }
+]
