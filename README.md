@@ -40,6 +40,10 @@ Tuppence is an invented app that sends polite invoice reminders. The film shows 
 
 **[Watch the film](https://cdn.jsdelivr.net/gh/yuvaraj2404/the-last-crumb@explainers/film/f1-upside-down.mp4)** (58 seconds). There is also a [28-second upright version](https://cdn.jsdelivr.net/gh/yuvaraj2404/the-last-crumb@explainers/film/f1-upright.mp4). Downforce explained with air flow, pressure and the square law. Also drawn entirely in code, with an earlier set of tools that is not in this folder.
 
+## Also here: one greeting film for every shop
+
+**[Watch the film](https://cdn.jsdelivr.net/gh/yuvaraj2404/the-last-crumb@explainers/film/shop-greeting.mp4)** (22 seconds, upright). A shop opens its shutter at midnight and the street comes to celebrate. The name on the board, the colour, the goods and the language are settings, so the same scene becomes a new film for every shop. The shops in it are invented.
+
 ## How it is put together
 
 | File | Job |
