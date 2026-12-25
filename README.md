@@ -12,18 +12,6 @@ tar xf studio.tar.xz
 Two encrypted packages for an afternoon of work on the Mac:
 
 - `mac-texts.tar.enc`: the texts. Start with `mac-texts/START.md`.
-- Two encrypted packages for an afternoon of work on the Mac:
-
-- `mac-texts.tar.enc`: the texts. Start with `mac-texts/START.md`.
-- Two encrypted packages for an afternoon of work on the Mac:
-
-- `mac-texts.tar.enc`: the texts. Start with `mac-texts/START.md`.
-- Two encrypted packages for an afternoon of work on the Mac:
-
-- `mac-texts.tar.enc`: the texts. Start with `mac-texts/START.md`.
-- Two encrypted packages for an afternoon of work on the Mac:
-
-- `mac-texts.tar.enc`: the texts. Start with `mac-texts/START.md`.
 - `mac-kit.tar.enc`: the films and the shop page. Its own texts are older, use the ones from `mac-texts`.
 
 ```
