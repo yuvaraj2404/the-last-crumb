@@ -12,7 +12,7 @@ tar xf studio.tar.xz
 Three encrypted packages for an evening of work on the Mac:
 
 - `mac-texts.tar.enc`: the texts. Start with `mac-texts/START.md`.
-- `mac-games.tar.enc`: the four games for the demo page, and the logo files.
+- `mac-games.tar.enc`: the four games for the demo page, the name page "Nine looks", and the logo files.
 - `mac-kit.tar.enc`: the films and the shop page. Its own texts are older, use the ones from `mac-texts`.
 
 ```
